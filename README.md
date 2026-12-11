@@ -11,12 +11,12 @@
 [![Downloads](https://img.shields.io/github/downloads/rom4ikg2000-lab/OriginLiquid/total?style=for-the-badge&color=ff9a4d&labelColor=1c1c1e)](https://github.com/rom4ikg2000-lab/OriginLiquid/releases)
 [![License](https://img.shields.io/badge/license-MIT-9a9a9f?style=for-the-badge&labelColor=1c1c1e)](LICENSE)
 
-[![iOS](https://img.shields.io/badge/iOS-16.0%2B-9a9a9f?style=flat-square&labelColor=1c1c1e)](#совместимость)
+[![iOS](https://img.shields.io/badge/iOS-16.0%2B-9a9a9f?style=flat-square&labelColor=1c1c1e)](#требования)
 [![Arch](https://img.shields.io/badge/arch-arm64-9a9a9f?style=flat-square&labelColor=1c1c1e)](#установка)
 [![Package](https://img.shields.io/badge/package-rootless-9a9a9f?style=flat-square&labelColor=1c1c1e)](#установка)
 [![GPU](https://img.shields.io/badge/renderer-Metal-9a9a9f?style=flat-square&labelColor=1c1c1e)](#как-это-работает)
 
-### [⬇ Скачать `.deb`](https://github.com/rom4ikg2000-lab/OriginLiquid/releases/latest) &nbsp;·&nbsp; [Статус проекта](Docs/STATUS.md) &nbsp;·&nbsp; [Как собрать](Docs/BUILD.md)
+### [⬇ Скачать .deb](https://github.com/rom4ikg2000-lab/OriginLiquid/releases/latest) &nbsp;·&nbsp; [Статус проекта](Docs/STATUS.md) &nbsp;·&nbsp; [Как собрать](Docs/BUILD.md)
 
 </div>
 
