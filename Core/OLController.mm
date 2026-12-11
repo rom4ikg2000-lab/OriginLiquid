@@ -96,6 +96,9 @@
         : @"lock screen integration disabled in settings";
 
     OLLogInfo(@"controller started (%@)", _status);
+    // Probes the GPU without attaching anything. If this also reports no
+    // device, the problem is the driver or the jailbreak, not the app.
+    [OLCompatibility logGPUProbeOnce:@"springboard"];
     [[OLSafeMode shared] markInitializationOK];
 
     // If SpringBoard injected while the device was already locked.

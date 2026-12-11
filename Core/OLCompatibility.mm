@@ -6,6 +6,7 @@
 #import <objc/runtime.h>
 #import <Metal/Metal.h>
 #import <dlfcn.h>
+#import <unistd.h>
 #import <sys/sysctl.h>
 #import <mach-o/arch.h>
 
@@ -50,6 +51,62 @@ static NSInteger OLAppleGPUFamily(id<MTLDevice> device) {
 
     if (how) *how = @"no device and no MTLCopyAllDevices symbol";
     return nil;
+}
+
++ (void)logGPUProbeOnce:(NSString *)context {
+    static NSMutableSet<NSString *> *seen = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ seen = [NSMutableSet set]; });
+
+    @synchronized (seen) {
+        if ([seen containsObject:context]) return;
+        [seen addObject:context];
+    }
+
+    OLLogInfo(@"gpu probe (%@): uid=%d bundle=%@", context, (int)getuid(),
+              [NSBundle mainBundle].bundlePath ?: @"?");
+
+    void *handle = dlopen("/System/Library/Frameworks/Metal.framework/Metal", RTLD_NOW);
+    if (handle) {
+        OLLogInfo(@"gpu probe (%@): dlopen Metal ok", context);
+        dlclose(handle);
+    } else {
+        const char *err = dlerror();
+        OLLogError(@"gpu probe (%@): dlopen Metal failed: %s", context, err ? err : "?");
+    }
+
+    void *copyAll = dlsym(RTLD_DEFAULT, "MTLCopyAllDevices");
+    OLLogInfo(@"gpu probe (%@): MTLCopyAllDevices %@", context, copyAll ? @"present" : @"absent");
+
+    NSString *how = nil;
+    id<MTLDevice> device = [self defaultDeviceWithMethod:&how];
+    if (device) {
+        OLLogInfo(@"gpu probe (%@): device ok via %@ - %@ (apple%ld)", context, how,
+                  device.name ?: @"?", (long)OLAppleGPUFamily(device));
+        return;
+    }
+
+    OLLogError(@"gpu probe (%@): device nil (%@)", context, how ?: @"?");
+
+    // A nil device at launch can be a race with the GPU service rather than a
+    // permanent failure. Re-probe twice, asynchronously, so the log answers
+    // "broken forever" versus "late" without blocking anyone.
+    for (NSNumber *delay in @[@1.0, @3.0]) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                                     (int64_t)(delay.doubleValue * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            NSString *lateHow = nil;
+            id<MTLDevice> late = [OLCompatibility defaultDeviceWithMethod:&lateHow];
+            if (late) {
+                OLLogInfo(@"gpu probe (%@) +%.0fs: device ok via %@ - %@ (apple%ld)",
+                          context, delay.doubleValue, lateHow, late.name ?: @"?",
+                          (long)OLAppleGPUFamily(late));
+            } else {
+                OLLogError(@"gpu probe (%@) +%.0fs: still nil (%@)",
+                           context, delay.doubleValue, lateHow ?: @"?");
+            }
+        });
+    }
 }
 
 + (BOOL)classExists:(NSString *)className {

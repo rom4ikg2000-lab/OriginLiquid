@@ -24,6 +24,13 @@ NS_ASSUME_NONNULL_BEGIN
 // was taken, for the log and the diagnostics screen.
 + (nullable id<MTLDevice>)defaultDeviceWithMethod:(NSString *_Nullable *_Nullable)how;
 
+// Logs one full GPU environment probe per process: uid, bundle path, whether
+// Metal.framework dlopens, whether MTLCopyAllDevices exists, and what the
+// device lookup returns. Called once at SpringBoard start and once at app
+// launch, so a single log file shows whether the GPU is reachable in both
+// processes - which is what tells a broken app apart from a broken driver.
++ (void)logGPUProbeOnce:(NSString *)context;
+
 // Human readable summary for the diagnostics screen.
 + (NSString *)summary;
 

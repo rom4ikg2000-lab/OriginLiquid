@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.2.2 — isolate the GPU failure instead of guessing at it
+
+The 0.2.1 log settled one question and raised a harder one:
+
+```
+[OriginLiquidEditor:1799] [ERROR] no Metal device: no device and no MTLCopyAllDevices symbol
+```
+
+So the failure is in the companion app, not in SpringBoard — and the fallback added in 0.2.1 was
+useless, because `MTLCopyAllDevices` does not exist on iOS at all. It is a macOS symbol. That
+fallback is kept for macOS-shaped processes but no longer pretended to be an iOS solution.
+
+### Added
+
+* **A GPU environment probe, logged once per process.** At SpringBoard start and again at app
+  launch it records: `uid`, `bundlePath`, whether `Metal.framework` dlopens, whether
+  `MTLCopyAllDevices` exists, and what the device lookup returns. One log file now shows whether
+  the GPU is reachable in SpringBoard as well as in the app — the difference between "this app is
+  broken" and "the driver is broken", which no amount of code reading can settle.
+* **Two delayed re-probes** (at +1 s and +3 s) when the first lookup fails. This separates a race
+  with the GPU service from a permanent failure, without blocking any thread.
+
+### Not changed, deliberately
+
+* `app/entitlements.plist` still carries `platform-application`. It looked like a suspect, but
+  SpringBoard itself runs as a platform application and renders through the same GPU stack, so the
+  entitlement cannot be what denies Metal. Changing it risked breaking a launch path that
+  currently works, for no mechanism.
+
 ## 0.2.1 — the log finally says which process is talking
 
 v0.2.0 installed correctly and the tweak loaded into SpringBoard, but the first device log

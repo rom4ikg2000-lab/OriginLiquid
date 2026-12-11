@@ -5,6 +5,7 @@
 #import "OLL10n.h"
 #import "OLConstants.h"
 #import "OLConfiguration.h"
+#import "OLCompatibility.h"
 #import "OLHomeViewController.h"
 #import "OLThemesViewController.h"
 #import "OLEffectsViewController.h"
@@ -16,6 +17,7 @@
 didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
     OLEnsureDataDirectories();
     [[OLConfiguration sharedConfiguration] reload];
+    [OLCompatibility logGPUProbeOnce:@"app-launch"];
 
     self.window = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
     self.window.backgroundColor = [OLUI background];
