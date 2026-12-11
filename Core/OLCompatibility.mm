@@ -6,6 +6,7 @@
 #import <objc/runtime.h>
 #import <Metal/Metal.h>
 #import <dlfcn.h>
+#import <IOKit/IOKitLib.h>
 #import <unistd.h>
 #import <sys/sysctl.h>
 #import <mach-o/arch.h>
@@ -71,6 +72,61 @@ static uint32_t OLCodeSignFlags(void) {
     return nil;
 }
 
+// Walks IOKit for the GPU driver service and reports what this process can see.
+// Metal is a thin layer over exactly this: when MTLCreateSystemDefaultDevice
+// returns nil while the same function address returns a device in SpringBoard,
+// the interesting question is no longer what Metal thinks but whether the
+// service is visible and openable from here at all.
+static void OLProbeIOAccelerator(NSString *context) {
+    io_iterator_t iterator = 0;
+    CFMutableDictionaryRef match = IOServiceMatching("IOAccelerator");
+    if (!match) {
+        OLLogError(@"io probe (%@): IOServiceMatching returned NULL", context);
+        return;
+    }
+
+    // MACH_PORT_NULL rather than kIOMainPortDefault: the latter only exists in
+    // newer SDKs, and 0 is the same value on every iOS version we target.
+    kern_return_t kr = IOServiceGetMatchingServices(MACH_PORT_NULL, match, &iterator);
+    if (kr != KERN_SUCCESS) {
+        OLLogError(@"io probe (%@): IOServiceGetMatchingServices kr=0x%x", context, kr);
+        return;
+    }
+
+    int count = 0;
+    io_object_t first = 0;
+    io_object_t service = 0;
+    while ((service = IOIteratorNext(iterator)) != 0) {
+        if (count == 0) first = service;
+        else IOObjectRelease(service);
+        count++;
+    }
+    IOObjectRelease(iterator);
+
+    OLLogInfo(@"io probe (%@): %d IOAccelerator service(s)", context, count);
+    if (count == 0) {
+        // The driver service is invisible to this process. That is an IOKit or
+        // entitlement wall, not a Metal decision.
+        return;
+    }
+
+    io_name_t className = {0};
+    if (IOObjectGetClass(first, className) == KERN_SUCCESS) {
+        OLLogInfo(@"io probe (%@): first service class %s", context, className);
+    }
+
+    // Type 0 is not the user client type Metal uses, so a failure here is not
+    // proof of anything by itself - but the error code separates "not
+    // permitted" from "no such type", and that distinction is the whole point.
+    io_connect_t connection = 0;
+    kern_return_t openKR = IOServiceOpen(first, mach_task_self(), 0, &connection);
+    OLLogInfo(@"io probe (%@): IOServiceOpen(type 0) kr=0x%x%s", context, openKR,
+              openKR == KERN_SUCCESS ? " (opened)" : "");
+    if (openKR == KERN_SUCCESS) IOServiceClose(connection);
+
+    IOObjectRelease(first);
+}
+
 + (void)logGPUProbeOnce:(NSString *)context {
     static NSMutableSet<NSString *> *seen = nil;
     static dispatch_once_t once;
@@ -120,6 +176,8 @@ static uint32_t OLCodeSignFlags(void) {
               !!(cs & 0x20000000), !!(cs & 0x00000100));
     OLLogInfo(@"gpu probe (%@): MTLCreateSystemDefaultDevice -> %p", context,
               dlsym(RTLD_DEFAULT, "MTLCreateSystemDefaultDevice"));
+
+    OLProbeIOAccelerator(context);
 
     NSString *how = nil;
     id<MTLDevice> device = [self defaultDeviceWithMethod:&how];
@@ -192,6 +250,8 @@ static uint32_t OLCodeSignFlags(void) {
     // Report how the GPU was obtained, not just whether it was: on this device
     // the default entry point returned nil while the hardware was fine, and a
     // bare "metal: 0" would have hidden the fallback that actually worked.
+    OLProbeIOAccelerator(@"summary");
+
     NSString *how = nil;
     id<MTLDevice> device = [self defaultDeviceWithMethod:&how];
     [s appendFormat:@"metal: %d (%@)\n", device != nil, how ?: @"?"];

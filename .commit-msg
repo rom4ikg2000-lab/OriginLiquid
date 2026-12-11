@@ -1,0 +1,15 @@
+v0.2.5: probe IOKit directly instead of asking Metal
+
+0.2.4 eliminated the last two suspects: codesign flags are bit-identical
+(0x2600100f, platform=1) and MTLCreateSystemDefaultDevice resolves to the same
+address in both processes, yet SpringBoard gets a device and the app gets nil.
+The refusal therefore happens inside Metal while it opens the GPU service, so
+the next measurement has to be below Metal.
+
+OLProbeIOAccelerator walks IOServiceMatching(IOAccelerator) and reports the
+service count, the first service class, and the kern_return_t from
+IOServiceOpen. That distinguishes three diagnoses which are indistinguishable
+from above: service not visible at all, service visible but not permitted, and
+service visible and openable - meaning Metal itself is the one refusing.
+
+IOKit is now linked into all three targets.

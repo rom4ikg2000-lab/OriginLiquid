@@ -25,7 +25,7 @@ OriginLiquidPrefs_CFLAGS = -I. -I.. -I../Shared -I../Core
 OriginLiquidPrefs_OBJCFLAGS = -fobjc-arc -Wno-deprecated-declarations
 OriginLiquidPrefs_OBJCCFLAGS = -fobjc-arc -std=c++17 -Wno-deprecated-declarations
 
-OriginLiquidPrefs_FRAMEWORKS = UIKit Foundation
+OriginLiquidPrefs_FRAMEWORKS = UIKit Foundation IOKit Metal
 OriginLiquidPrefs_PRIVATE_FRAMEWORKS = Preferences
 OriginLiquidPrefs_LIBRARIES = z
 

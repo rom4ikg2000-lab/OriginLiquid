@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.2.5 — ask IOKit directly, because Metal is not the one refusing
+
+0.2.4 removed the last two suspects:
+
+| | SpringBoard | OriginLiquidEditor |
+|---|---|---|
+| `codesign` | `0x2600100f` valid=1 platform=1 signed=1 | `0x2600100f` - identical |
+| `MTLCreateSystemDefaultDevice` address | `0x1c561f760` | `0x1c561f760` - identical |
+| Metal | ok | nil |
+
+Same function at the same address, same signature flags, same sandbox, different result. So the
+refusal happens inside Metal, while it tries to open the GPU service through IOKit. This release
+stops asking Metal and asks IOKit.
+
+### Added
+
+* `OLProbeIOAccelerator` walks `IOServiceMatching("IOAccelerator")`, reports how many services
+  this process can see, the first service class, and the `kern_return_t` from `IOServiceOpen`.
+  That separates three diagnoses that look identical from outside: no service visible at all (an
+  IOKit or entitlement wall), service visible but not permitted (a specific entitlement is
+  needed), service visible and openable (Metal's own internal check is what fails).
+* `IOKit` added to the framework lists of all three targets.
+
+### Note
+
+`IOServiceOpen` is attempted with user client type 0, which is not what Metal uses, so success
+proves little. The error code does: not-permitted and no-such-type are different answers.
+
 ## 0.2.4 — the sandbox theory is dead; measure the signature and a stock app
 
 0.2.3 disproved its own hypothesis. The companion app is already running unsandboxed - identical

@@ -53,7 +53,7 @@ OriginLiquidEditor_OBJCFLAGS = -fobjc-arc -Wno-deprecated-declarations
 OriginLiquidEditor_OBJCCFLAGS = -fobjc-arc -std=c++17 -Wno-deprecated-declarations
 OriginLiquidEditor_CCFLAGS = -std=c++17 -fno-exceptions -fno-rtti
 
-OriginLiquidEditor_FRAMEWORKS = UIKit Foundation QuartzCore Metal MetalKit CoreMotion CoreGraphics ImageIO PhotosUI UniformTypeIdentifiers
+OriginLiquidEditor_FRAMEWORKS = UIKit Foundation QuartzCore Metal MetalKit CoreMotion CoreGraphics ImageIO PhotosUI UniformTypeIdentifiers IOKit
 OriginLiquidEditor_LIBRARIES = z
 OriginLiquidEditor_CODESIGN_FLAGS = -Sentitlements.plist
 

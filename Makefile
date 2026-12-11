@@ -49,7 +49,7 @@ OriginLiquid_OBJCFLAGS = -fobjc-arc -Wno-deprecated-declarations
 OriginLiquid_OBJCCFLAGS = -fobjc-arc -std=c++17 -Wno-deprecated-declarations
 OriginLiquid_CCFLAGS = -std=c++17 -fno-exceptions -fno-rtti
 
-OriginLiquid_FRAMEWORKS = UIKit Foundation QuartzCore Metal MetalKit CoreMotion CoreGraphics ImageIO
+OriginLiquid_FRAMEWORKS = UIKit Foundation QuartzCore Metal MetalKit CoreMotion CoreGraphics ImageIO IOKit
 OriginLiquid_LIBRARIES = z
 OriginLiquid_LDFLAGS = -undefined dynamic_lookup
 
