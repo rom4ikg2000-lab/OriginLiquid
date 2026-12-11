@@ -11,12 +11,25 @@
 
 #import <UIKit/UIKit.h>
 #import "OLController.h"
+#import "OLCompatibility.h"
 #import "OLLogger.h"
 #import "OLConstants.h"
 
 %ctor {
     @autoreleasepool {
-        OLLogInfo(@"OriginLiquid %@ injected into SpringBoard", OL_VERSION_STRING);
+        NSString *process = [NSProcessInfo processInfo].processName ?: @"?";
+        OLLogInfo(@"OriginLiquid %@ injected into %@", OL_VERSION_STRING, process);
+
+        // Probe-only processes. The filter also matches a couple of stock apps
+        // purely so the GPU can be measured there: SpringBoard gets a Metal
+        // device and the companion app does not, and the only way to tell "our
+        // bundle is abnormal" from "nothing on this device can have Metal" is a
+        // third data point from a normal app. Nothing is installed, hooked or
+        // attached in these processes.
+        if (!OLIsSpringBoardProcess()) {
+            [OLCompatibility logGPUProbeOnce:process];
+            return;
+        }
 
         // Wait for SpringBoard to finish its own startup before touching the
         // view hierarchy or the GPU.

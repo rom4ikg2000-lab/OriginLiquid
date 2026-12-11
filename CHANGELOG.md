@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.2.4 — the sandbox theory is dead; measure the signature and a stock app
+
+0.2.3 disproved its own hypothesis. The companion app is already running unsandboxed - identical
+to SpringBoard on every sandbox indicator - and still gets `device nil`:
+
+| | SpringBoard | OriginLiquidEditor |
+|---|---|---|
+| `HOME` | `/var/mobile` | `/var/mobile` |
+| `APP_SANDBOX_CONTAINER_ID` | `(none)` | `(none)` |
+| `/var/mobile/Library/Preferences` | 365 entries, readable | 365 entries, readable |
+| Metal | `ok` - Apple A11 GPU (apple4) | `nil` |
+
+`no-sandbox` stays because it is harmless, but it was not the cause.
+
+### Added
+
+* **Code-signing flags in the probe.** `csops(CS_OPS_STATUS)` is read and logged as
+  `valid` / `platform` / `signed` / `hard`. Signature identity is now the only known difference
+  between the two processes, so it is measured rather than assumed.
+* **A third data point from a stock app.** The injection filter temporarily also matches
+  `com.apple.Preferences` and `com.apple.mobileslideshow`. In those processes the tweak installs
+  no hooks and attaches nothing - it writes one probe line and returns. This answers whether Metal
+  works in a normal app on this device at all, which separates "our bundle is abnormal" from
+  "nothing non-platform can have a Metal device here".
+
+### Fixed
+
+* `OriginLiquid.plist` briefly carried `//` comments in the OpenStep filter. CoreFoundation's
+  old-style parser is not reliable about those, and a filter that fails to parse means the tweak
+  never loads. Comments removed; the reasoning lives here instead.
+* The constructor no longer starts the lock screen controller in every process it is injected
+  into. It checks for SpringBoard first, which was already the intent but was not enforced.
+
+### Temporary
+
+* The two stock-app filter entries are diagnostic only and will be removed once the GPU question
+  is settled.
+
 ## 0.2.3 — the app was sandboxed, and the GPU is behind that wall
 
 The 0.2.2 probe produced a clean split at the same uid (501):

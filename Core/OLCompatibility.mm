@@ -22,6 +22,24 @@ static NSInteger OLAppleGPUFamily(id<MTLDevice> device) {
     return 0;
 }
 
+// Code-signing flags of the current process, read through csops(). This is the
+// one property that still differs between SpringBoard (which gets a GPU) and
+// the companion app (which does not) now that both are proven unsandboxed.
+// Resolved with dlsym because csops is not declared in the public SDK headers.
+static uint32_t OLCodeSignFlags(void) {
+    typedef int (*OLCsopsFn)(pid_t, unsigned int, void *, size_t);
+    static OLCsopsFn csopsFn = NULL;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        csopsFn = (OLCsopsFn)dlsym(RTLD_DEFAULT, "csops");
+    });
+    if (!csopsFn) return 0;
+
+    uint32_t flags = 0;
+    if (csopsFn(getpid(), 0 /* CS_OPS_STATUS */, &flags, sizeof(flags)) != 0) return 0;
+    return flags;
+}
+
 + (id<MTLDevice>)defaultDeviceWithMethod:(NSString **)how {
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
     if (device) {
@@ -93,6 +111,15 @@ static NSInteger OLAppleGPUFamily(id<MTLDevice> device) {
               prefs ? [NSString stringWithFormat:@"%lu entries (readable)",
                                                  (unsigned long)prefs.count]
                     : @"DENIED (sandboxed)");
+
+    // Signature status. 0x1 CS_VALID, 0x04000000 CS_PLATFORM_BINARY,
+    // 0x20000000 CS_SIGNED, 0x10000000 CS_DEBUGGED, 0x00000100 CS_HARD.
+    uint32_t cs = OLCodeSignFlags();
+    OLLogInfo(@"gpu probe (%@): codesign 0x%08x valid=%d platform=%d signed=%d hard=%d",
+              context, cs, !!(cs & 0x00000001), !!(cs & 0x04000000),
+              !!(cs & 0x20000000), !!(cs & 0x00000100));
+    OLLogInfo(@"gpu probe (%@): MTLCreateSystemDefaultDevice -> %p", context,
+              dlsym(RTLD_DEFAULT, "MTLCreateSystemDefaultDevice"));
 
     NSString *how = nil;
     id<MTLDevice> device = [self defaultDeviceWithMethod:&how];
