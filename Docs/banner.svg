@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="OriginLiquid — interactive liquid wallpaper engine">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b0b0d"/>
+      <stop offset="0.55" stop-color="#101013"/>
+      <stop offset="1" stop-color="#08080a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.78" cy="0.42" r="0.55">
+      <stop offset="0" stop-color="#ff8a3d" stop-opacity="0.30"/>
+      <stop offset="0.45" stop-color="#c2410c" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="drop" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#ffd9b8" stop-opacity="0.95"/>
+      <stop offset="0.45" stop-color="#f08a3c" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#7c2d12" stop-opacity="0.65"/>
+    </linearGradient>
+    <radialGradient id="spec" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="0.55" stop-color="#ffffff" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="shadow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#000000" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rule" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.20"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="320" fill="url(#bg)"/>
+  <rect width="1200" height="320" fill="url(#glow)"/>
+
+  <!-- subtle grid -->
+  <g stroke="#ffffff" stroke-opacity="0.035" stroke-width="1">
+    <path d="M0 40H1200M0 80H1200M0 120H1200M0 160H1200M0 200H1200M0 240H1200M0 280H1200"/>
+    <path d="M60 0V320M120 0V320M180 0V320M240 0V320M300 0V320M360 0V320M420 0V320M480 0V320M540 0V320M600 0V320M660 0V320M720 0V320M780 0V320M840 0V320M900 0V320M960 0V320M1020 0V320M1080 0V320M1140 0V320"/>
+  </g>
+
+  <!-- contact shadow -->
+  <ellipse cx="912" cy="238" rx="104" ry="26" fill="url(#shadow)"/>
+
+  <!-- droplet -->
+  <circle cx="912" cy="164" r="78" fill="url(#drop)"/>
+  <circle cx="912" cy="164" r="78" fill="none" stroke="#ffe9d2" stroke-opacity="0.55" stroke-width="1.5"/>
+  <!-- refracted bands inside -->
+  <g stroke="#fff1e0" stroke-opacity="0.30" stroke-width="2" fill="none">
+    <path d="M860 186q52 26 104 0"/>
+    <path d="M852 156q60 34 120 0"/>
+    <path d="M858 128q54 -22 108 0"/>
+  </g>
+  <!-- specular highlight -->
+  <ellipse cx="884" cy="128" rx="26" ry="18" fill="url(#spec)" transform="rotate(-24 884 128)"/>
+  <!-- secondary rim light -->
+  <path d="M846 200a78 78 0 0 0 132 -6" stroke="#bfe3ff" stroke-opacity="0.35" stroke-width="2.5" fill="none"/>
+
+  <!-- type -->
+  <text x="84" y="150" font-family="'SF Pro Display', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
+        font-size="72" font-weight="700" letter-spacing="-1.5" fill="#f5f5f7">Origin<tspan fill="#ff9a4d">Liquid</tspan></text>
+  <text x="86" y="192" font-family="'SF Pro Text', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
+        font-size="21" fill="#a1a1a6" letter-spacing="0.2">Interactive liquid wallpaper engine for iOS</text>
+
+  <rect x="86" y="216" width="330" height="1" fill="url(#rule)"/>
+
+  <text x="86" y="248" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+        font-size="14" fill="#8e8e93">iOS 16 · arm64 · rootless · Metal</text>
+  <text x="86" y="272" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+        font-size="14" fill="#5f5f64">real-time refraction · elastic physics · painted masks</text>
+</svg>

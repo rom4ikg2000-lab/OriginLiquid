@@ -1,0 +1,23 @@
+# Build artifacts
+.theos/
+packages/
+*.deb
+*.dylib
+*.o
+*.air
+*.metallib
+layout/Applications/
+app/.theos/
+Tests/ol_core_tests
+Tests/*.dSYM
+
+# Generated shader header (rebuilt by Scripts/embed_shaders.py)
+Engine/Renderer/OLShaderSource.h
+
+# Reference material
+ref_frames/
+
+# macOS
+.DS_Store
+Scripts/__pycache__/
+__pycache__/

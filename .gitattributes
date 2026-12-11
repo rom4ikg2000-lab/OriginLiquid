@@ -1,0 +1,13 @@
+# Normalise line endings to LF: this is a C++/Objective-C project built on
+# Linux (WSL) and macOS, where CRLF in sources is noise in every diff.
+* text=auto eol=lf
+
+# Binary artifacts
+*.deb binary
+*.png binary
+*.jpg binary
+*.heic binary
+*.dylib binary
+
+# Generated, never edited by hand
+Engine/Renderer/OLShaderSource.h linguist-generated=true
