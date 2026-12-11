@@ -2,15 +2,29 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Jailbreak applications installed to /var/jb/Applications need these to
-	     run outside the stock sandbox. They are only meaningful on a device
-	     where AMFI restrictions are already relaxed by the jailbreak. -->
+	<!-- Jailbreak application installed outside /Applications, so it needs
+	     these to run at all. Only meaningful on a device where AMFI
+	     restrictions are already relaxed by the jailbreak. -->
+
 	<key>application-identifier</key>
 	<string>com.originliquid.editor</string>
+
+	<!-- no-container removes the data container; the app writes to the shared
+	     /var/mobile/Library/OriginLiquid instead, which SpringBoard also reads. -->
 	<key>com.apple.private.security.no-container</key>
 	<true/>
 	<key>com.apple.private.security.container-required</key>
 	<false/>
+
+	<!-- no-sandbox is NOT the same thing. no-container keeps a sandbox profile
+	     and only drops the container; the resulting profile does not grant the
+	     IOKit user client that Metal needs, which is exactly the observed
+	     failure: SpringBoard gets "Apple A11 GPU (apple4)" while this app gets
+	     nil, at the same uid, with Metal.framework loaded in both. Running
+	     unsandboxed is the state a system app is in, and there Metal works. -->
+	<key>com.apple.private.security.no-sandbox</key>
+	<true/>
+
 	<key>get-task-allow</key>
 	<true/>
 	<key>platform-application</key>

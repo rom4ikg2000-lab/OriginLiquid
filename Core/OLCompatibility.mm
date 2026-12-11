@@ -78,6 +78,22 @@ static NSInteger OLAppleGPUFamily(id<MTLDevice> device) {
     void *copyAll = dlsym(RTLD_DEFAULT, "MTLCopyAllDevices");
     OLLogInfo(@"gpu probe (%@): MTLCopyAllDevices %@", context, copyAll ? @"present" : @"absent");
 
+    // Whether the process is actually sandboxed. A containerised app reports a
+    // container id and cannot list /var/mobile/Library/Preferences; an
+    // unsandboxed one lists it. This is the difference that decides whether the
+    // GPU's IOKit user client is reachable.
+    const char *containerID = getenv("APP_SANDBOX_CONTAINER_ID");
+    const char *home = getenv("HOME");
+    OLLogInfo(@"gpu probe (%@): HOME=%s container=%s", context,
+              home ? home : "?", containerID ? containerID : "(none)");
+    NSArray *prefs = [[NSFileManager defaultManager]
+                         contentsOfDirectoryAtPath:@"/var/mobile/Library/Preferences"
+                                             error:NULL];
+    OLLogInfo(@"gpu probe (%@): /var/mobile/Library/Preferences -> %@", context,
+              prefs ? [NSString stringWithFormat:@"%lu entries (readable)",
+                                                 (unsigned long)prefs.count]
+                    : @"DENIED (sandboxed)");
+
     NSString *how = nil;
     id<MTLDevice> device = [self defaultDeviceWithMethod:&how];
     if (device) {

@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.2.3 — the app was sandboxed, and the GPU is behind that wall
+
+The 0.2.2 probe produced a clean split at the same uid (501):
+
+| process | bundle | Metal |
+|---|---|---|
+| SpringBoard | `/System/Library/CoreServices/SpringBoard.app` | `device ok` — **Apple A11 GPU (apple4)** |
+| OriginLiquidEditor | `.../procursus/Applications/OriginLiquidEditor.app` | `device nil`, also at +1 s and +3 s |
+
+Same GPU, same user, `Metal.framework` dlopens in both, no race. So the hardware was never the
+problem: the app process is the problem.
+
+### Root cause (hypothesis with a mechanism)
+
+The app declared `com.apple.private.security.no-container` but **not**
+`com.apple.private.security.no-sandbox`. These are different things: `no-container` drops the data
+container and keeps a sandbox profile; the resulting profile does not grant the IOKit user client
+that Metal needs to open the GPU. SpringBoard, which runs unsandboxed as a platform application,
+gets the device. This app does not.
+
+`com.apple.private.security.no-sandbox` is now declared, so the app runs in the same unsandboxed
+state as a system app.
+
+### Added
+
+* The probe now records **whether the process is sandboxed**: `HOME`,
+  `APP_SANDBOX_CONTAINER_ID`, and whether `/var/mobile/Library/Preferences` is listable. A
+  containerised app reports a container id and gets `DENIED`; an unsandboxed one lists the
+  directory. That is the variable this release changes, so it must be visible in the log.
+
 ## 0.2.2 — isolate the GPU failure instead of guessing at it
 
 The 0.2.1 log settled one question and raised a harder one:
