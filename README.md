@@ -100,9 +100,9 @@ OriginLiquid — rootless-твик для джейлбрейка iOS 16, кот�
 ### Способ 2 — SSH
 
 ```bash
-scp com.originliquid.tweak_0.2.0_iphoneos-arm64.deb root@<iphone>:/var/mobile/
+scp com.originliquid.tweak_0.2.7_iphoneos-arm64.deb root@<iphone>:/var/mobile/
 ssh root@<iphone>
-dpkg -i /var/mobile/com.originliquid.tweak_0.2.0_iphoneos-arm64.deb
+dpkg -i /var/mobile/com.originliquid.tweak_0.2.7_iphoneos-arm64.deb
 killall -9 SpringBoard
 ```
 
@@ -144,10 +144,32 @@ rm -rf /var/mobile/Library/OriginLiquid     # темы, конфиг, логи
 
 ## Статус проекта
 
-Это **v0.2.0**: движок, редактор, раздел в «Настройках» и упаковка собраны и проверены на уровне
-сборки. Версия 0.1.0 была один раз запущена на iPhone X — и именно оттуда пришли три дефекта,
-которые здесь исправлены (падение приложения из-за порядка активации констрейнтов, стандартная
-белая иконка, отсутствие настроек в «Настройках»). **Сама 0.2.0 на устройстве ещё не запускалась.**
+Это **v0.2.7**. Установка, раздел в «Настройках», поиск контейнера обоев и получение GPU внутри
+SpringBoard — **проверены на устройстве**. Отрисовка кадра — ещё нет.
+
+Что реально показал iPhone X (iOS 16.7.16, A11, palera1n rootless), а не предположения:
+
+```
+[SpringBoard:2092] [INFO] Metal device ready: Apple A11 GPU (apple4) via MTLCreateSystemDefaultDevice
+[SpringBoard:2092] [INFO] evaluate attach (screen on): locked=1 blanked=0 shouldAttach=1
+[SpringBoard:2092] [INFO] wallpaper container found: PBUIWallpaperView (score 108)
+[SpringBoard:2092] [ERROR] engine setup failed: program_source:348:17: warning: unused variable 'aspect'
+```
+
+То есть весь конвейер доходил до компиляции шейдеров и падал именно там. В логе была видна
+**warning**, которая сама по себе не может сорвать компиляцию: Metal отдаёт весь список
+диагностик одной строкой, предупреждения первыми, и настоящая ошибка оставалась ниже.
+
+Настоящая ошибка была в `Shaders/SoftWaves.metal:35`:
+
+```metal
+float3 normal = normalize(float3(-slope * 0.6f, 1.0f));   // два скаляра — так нельзя
+```
+
+`slope` — скаляр, поэтому это конструктор `float3` из двух скаляров. Metal принимает только
+`float3(f)`, `float3(f,f,f)`, `float3(f2,f)` и `float3(f,f2)`. В 0.2.7 это исправлено, мёртвая
+переменная `aspect` удалена, а `Scripts/validate_shaders.py` теперь ловит оба класса ошибок
+**до** сборки пакета.
 
 | Проверено | Как |
 |---|---|
@@ -157,17 +179,28 @@ rm -rf /var/mobile/Library/OriginLiquid     # темы, конфиг, логи
 | Rootless-раскладка пакета | `Scripts/verify_package.py` — все 10 файлов под `var/jb/` |
 | Права на maintainer-скрипты | `postinst` / `prerm` / `postrm` — режим 0755 |
 | Валидность `Root.plist` и совпадение ключей с кодом | 26 specifier'ов, 14 ключей, все пишут в `com.originliquid.tweak` |
-| Структурная валидность шейдеров | `Scripts/validate_shaders.py` |
+| Структурная валидность шейдеров | `Scripts/validate_shaders.py`: 11 файлов, 738 строк, 27 функций |
+| Исправление действительно попало в бинарник | побайтовый поиск в `.deb`: `float3(-slope * 0.6f * dir, 1.0f)` — 1, сломанной формы — 0 |
 
-| Требует устройства | Почему |
+| Уже проверено на устройстве | |
+|---|---|
+| Установка `.deb` и загрузка твика в SpringBoard | да |
+| Раздел `Настройки → OriginLiquid` и запись значений | да — конфиг доезжает до SpringBoard |
+| Запуск приложения-редактора и создание `Themes/` | да |
+| Поиск контейнера обоев на экране блокировки | да — `PBUIWallpaperView` |
+| Получение Metal-устройства в SpringBoard | да — `Apple A11 GPU (apple4)` |
+
+| Ещё требует устройства | Почему |
 |---|---|
 | Компиляция MSL | на Linux нет Metal-компилятора; шейдеры собираются в рантайме |
-| Привязка слоя к экрану блокировки | зависит от реального дерева представлений iOS 16 |
-| Появление раздела в «Настройках» | зависит от PreferenceLoader |
+| Отрисовка кадра и внешний вид эффекта | ни один кадр ещё не отрисован |
 | Батарея, память, frame time | только измерение на железе |
 
-Полный и честный реестр: **[Docs/STATUS.md](Docs/STATUS.md)**. Ни один пункт там не помечен
-как проверенный на устройстве, потому что это было бы неправдой.
+Отдельное известное ограничение: в приложении-редакторе `MTLCreateSystemDefaultDevice()` возвращает
+`nil`, хотя в SpringBoard тот же вызов работает. Песочница, подпись, гонка и IOKit проверены и
+исключены. Редактор деградирует аккуратно; CPU-превью — планируемый обход.
+
+Полный и честный реестр: **[Docs/STATUS.md](Docs/STATUS.md)**.
 
 ---
 
@@ -191,7 +224,7 @@ make -C Tests run
 Windows, и на Linux — `ar`/`dpkg` не нужны):
 
 ```bash
-python Scripts/verify_package.py packages/com.originliquid.tweak_0.2.0_iphoneos-arm64.deb
+python Scripts/verify_package.py packages/com.originliquid.tweak_0.2.7_iphoneos-arm64.deb
 ```
 
 Скрипт разбирает `ar`-архив, проверяет права на maintainer-скрипты, раскладку `var/jb`, наличие

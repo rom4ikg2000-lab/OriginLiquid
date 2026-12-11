@@ -6,9 +6,11 @@ marked as unverified. Statuses:
 `IMPLEMENTED` · `BUILD_VERIFIED` · `DEVICE_VERIFIED` · `EXPERIMENTAL` ·
 `DEVICE_TEST_REQUIRED` · `BLOCKED` · `NOT_IMPLEMENTED`
 
-**Nothing in the render path is `DEVICE_VERIFIED`.** The device has run v0.1.0 and reported two
-crashes/defects, both diagnosed and fixed in v0.2.0 — but v0.2.0 itself has not been run yet.
-"Builds" is not "works".
+**The install path, the Settings pane, the wallpaper-container discovery and the GPU handle inside
+SpringBoard are `DEVICE_VERIFIED`.** The render output is not: v0.2.6 got all the way to runtime
+shader compilation and was rejected by the Metal compiler; v0.2.7 fixes the cause found in the
+source but has not been run on the device yet. "Builds" is not "works", and neither is "the bug
+looks fixed".
 
 ---
 
@@ -43,14 +45,61 @@ Real output from the iPhone, not assumptions:
 
 ---
 
-## Verified in this environment (v0.2.0)
+## Device evidence collected (v0.2.1 – v0.2.6)
+
+Each release below removed exactly one hypothesis. None of this is inferred from source code; every
+line is real device output.
+
+| Observation | Consequence |
+|---|---|
+| Every log line now carries `process:pid`; the `no Metal device` error came from `OriginLiquidEditor:1799`, **not** SpringBoard | The renderer was never being set up in SpringBoard at all. Fixed by the attach pipeline, not by the GPU layer. |
+| `MTLCopyAllDevices` is absent on iOS (`dlsym` returns NULL) | Removed as a fallback path; it is a macOS-only symbol. |
+| SpringBoard: `device ok via MTLCreateSystemDefaultDevice - Apple A11 GPU (apple4)` | **GPU access works in SpringBoard.** The engine can render. |
+| App process: `device nil` even at +1 s and +3 s | Not a race. The companion app cannot get a Metal device on this jailbreak, and no amount of retrying changes it. |
+| Adding `com.apple.private.security.no-sandbox` changed nothing: `HOME=/var/mobile`, container `(none)`, 365 Preferences entries readable — identical to SpringBoard | **Sandbox is not the cause.** The entitlement was added on a hypothesis and is kept only because it is harmless. |
+| `csops` flags `0x2600100f` (valid\|platform\|signed) and the `MTLCreateSystemDefaultDevice` address `0x1c561f760` are **identical** in both processes | **Code signing is not the cause.** Same function, same address, same flags, different result. |
+| `IOServiceMatching("IOAccelerator")` → 0 services in SpringBoard, where Metal works | The probe was broken, not the GPU: `IOServiceMatching` matches exact class names. Corrected to `AGXAccelerator`. |
+| With the corrected name: `AGXAccelerator -> 1 service(s)`, class `AGXAcceleratorG10P_B0` | IOKit is visible to the app process too. IOKit is not the wall. |
+| `evaluate attach (screen on): locked=1 blanked=0 shouldAttach=1` | The attach pipeline fires correctly on lock. |
+| `wallpaper container found: PBUIWallpaperView (score 108)` | **Lock-screen container discovery works** on iOS 16.7.16 — the biggest naming risk did not materialise. |
+| `engine setup failed: program_source:348:17: warning: unused variable 'aspect'` | The pipeline reached runtime MSL compilation and the Metal compiler rejected the source. See v0.2.7 below. |
+
+### v0.2.7: the shader defect, found and fixed
+
+The reported message was a **warning**, which cannot fail a compile alone. Metal returns the whole
+diagnostic list as one string with warnings first, so the single-line log showed the first entry and
+hid the error underneath. The log formatter also dropped the `process:pid` tag on every line after
+the first, which is why the error never appeared.
+
+The actual error was `Shaders/SoftWaves.metal:35`:
+
+```metal
+float3 normal = normalize(float3(-slope * 0.6f, 1.0f));   // two scalars — invalid
+```
+
+`slope` is a scalar, so that is a two-scalar `float3` constructor. Metal accepts `float3(f)`,
+`float3(f,f,f)`, `float3(f2,f)` and `float3(f,f2)` only. Every other `float3(vector, scalar)` in the
+shaders is legal; this was the sole exception. A second defect, a dead `const float aspect` in
+`ol_water_drop_apply`, produced the masking warning.
+
+Both are now detected mechanically by `Scripts/validate_shaders.py` (type-aware constructor arity
+plus dead-local detection), verified by reintroducing the bugs into a scratch copy and confirming a
+non-zero exit. The shipped `0.2.7` dylib was checked byte-wise for the fixed expression.
+
+**Still unproven:** that the effect renders. That needs one device run.
+
+---
+
+## Verified in this environment (v0.2.7)
 
 | Item | Status | Evidence |
 |---|---|---|
 | Portable core (physics, filter, geometry, state machine) | BUILD_VERIFIED + tested | `make -C Tests run` → **61 checks, 0 failures** |
-| Tweak compiles and links (arm64) | BUILD_VERIFIED | `OriginLiquid.dylib`, 235 KB |
-| Companion app compiles and links (arm64) | BUILD_VERIFIED | `OriginLiquidEditor`, 408 KB |
-| Preference bundle compiles and links (arm64) | BUILD_VERIFIED | `OriginLiquidPrefs`, 107 KB |
+| Tweak compiles and links (arm64) | BUILD_VERIFIED | `OriginLiquid.dylib`, 252,880 B |
+| Companion app compiles and links (arm64) | BUILD_VERIFIED | `OriginLiquidEditor`, 425,968 B |
+| Preference bundle compiles and links (arm64) | BUILD_VERIFIED | `OriginLiquidPrefs`, 108,416 B |
+| Shader source passes static structural checks | BUILD_VERIFIED | `validate_shaders.py`: 11 files, 738 lines, 27 functions — balance, ordering, duplicates, constructor arity, dead locals |
+| The fixed expression is inside the shipped dylib | BUILD_VERIFIED | byte-wise search of the packaged `.dylib` for `float3(-slope * 0.6f * dir, 1.0f)` = 1 hit; the broken two-scalar form = 0 hits |
 | Ad-hoc code signature on all three binaries | BUILD_VERIFIED | `LC_CODE_SIGNATURE` present on each (`Scripts/verify_package.py`) |
 | Rootless package layout | BUILD_VERIFIED | all 10 payload files under `var/jb/`, nothing on the system volume |
 | Maintainer scripts executable | BUILD_VERIFIED | `postinst`, `prerm`, `postrm` at mode 0755 |
@@ -64,17 +113,35 @@ Real output from the iPhone, not assumptions:
 
 | Item | Status | Notes |
 |---|---|---|
-| Settings pane (`Settings → OriginLiquid`) | DEVICE_TEST_REQUIRED | bundle is complete and signed; needs `preferenceloader` (declared as a dependency) |
-| Companion app launch after the Auto Layout fix | DEVICE_TEST_REQUIRED | crash cause identified from the device log; fix is a two-line reorder |
-| App icon rendering | DEVICE_TEST_REQUIRED | PNGs generated locally and visually inspected, then embedded |
-| Settings changes reaching SpringBoard without a respring | DEVICE_TEST_REQUIRED | CFPreferences + `com.originliquid.config.changed`, re-read on every lock-state change |
-| Metal renderer, single full-screen pass, sRGB pipeline | DEVICE_TEST_REQUIRED | needs a GPU; runtime shader compile result is the first thing to check |
-| 7 effects (Liquid Glass, Water Drop, Ripple, Jelly, Elastic, Soft Waves, Parallax) | DEVICE_TEST_REQUIRED | MSL written but **never compiled by a Metal compiler** |
+| Settings pane (`Settings → OriginLiquid`) | **DEVICE_VERIFIED** | the row renders and its cells write values — confirmed by the config change reaching SpringBoard |
+| Companion app launch after the Auto Layout fix | **DEVICE_VERIFIED** | app launches, creates `Themes/`, and logs as `OriginLiquidEditor:<pid>` |
+| App icon rendering | DEVICE_TEST_REQUIRED | PNGs generated locally and embedded; never confirmed visually on the home screen |
+| Settings changes reaching SpringBoard without a respring | **DEVICE_VERIFIED** | `configuration reloaded (enabled=1 experimental=1)` in the SpringBoard process |
+| Lock-screen wallpaper container discovery | **DEVICE_VERIFIED** | `wallpaper container found: PBUIWallpaperView (score 108)` |
+| Metal device acquisition in SpringBoard | **DEVICE_VERIFIED** | `device ok via MTLCreateSystemDefaultDevice - Apple A11 GPU (apple4)` |
+| Metal renderer, single full-screen pass, sRGB pipeline | DEVICE_TEST_REQUIRED | v0.2.7 fixes the compile blocker; the pipeline has still never produced a frame |
+| Runtime shader compilation | DEVICE_TEST_REQUIRED | rejected in 0.2.6 (two-scalar `float3`); the cause is fixed and pre-checked, but unconfirmed on device |
+| 7 effects (Liquid Glass, Water Drop, Ripple, Jelly, Elastic, Soft Waves, Parallax) | DEVICE_TEST_REQUIRED | MSL has never been through a Metal compiler on this host |
 | Adaptive FPS / idle freeze / dynamic resolution | DEVICE_TEST_REQUIRED | logic is unit-testable only partially |
 | CoreMotion response with filtering | DEVICE_TEST_REQUIRED | gyro/accelerometer required |
 | Mask painting, feather, undo, PNG persistence | DEVICE_TEST_REQUIRED | CoreGraphics path compiles |
 | Theme store + ZIP import/export | DEVICE_TEST_REQUIRED | ZIP reader bounds-checked and CRC-verified |
-| Lock screen layer insertion | **EXPERIMENTAL** | runtime discovery; off by default; failure = no effect |
+| Lock screen layer insertion | **EXPERIMENTAL** | container found; `insertLayer:` has not yet been reached. Failure = no effect, no crash |
+
+## Known limitation: no Metal device in the companion app
+
+`MTLCreateSystemDefaultDevice()` returns a valid device in SpringBoard and `nil` in
+`OriginLiquidEditor`, on the same build, with identical code-signing flags, identical sandbox
+state, identical function address and full IOKit visibility. Every hypothesis tried on device
+(sandbox, signature, race, IOKit) was measured and eliminated.
+
+| Item | Status | Consequence |
+|---|---|---|
+| GPU rendering inside the editor app | **BLOCKED** | `OLMetalView` reports `no Metal device` there and falls back cleanly |
+| Editor preview | DEVICE_TEST_REQUIRED | the mask painter, layout and theme store are unaffected; the live preview cannot render through Metal until this is solved |
+
+The planned workaround is a Core Graphics / CPU preview in the editor while the GPU path stays in
+SpringBoard, where it is proven to work. That is not implemented yet.
 
 ## Not implemented
 
@@ -90,32 +157,35 @@ Real output from the iPhone, not assumptions:
 
 ## Known risks, in order of likelihood
 
-1. **Shader compilation on device.** The MSL has never been through a Metal compiler. If
-   `newLibraryWithSource:` rejects it, the engine reports `ERROR` and draws nothing — no crash.
-   `Settings → OriginLiquid → Проверить совместимость` compiles the library and prints the exact
-   error.
-2. **Wallpaper container discovery.** The class names used for scoring (`CSWallpaperView`,
-   `PBUIWallpaperView`, `SBWallpaperEffectView`, `PLWallpaperView`) come from community dumps of
-   iOS 16, not from Apple headers. Discovery is name-agnostic (any class containing "wallpaper"
-   that covers the screen and has a shallow subview tree), so a rename degrades the score rather
-   than breaking the lookup — but on a specific build it may still find nothing.
-3. **PreferenceLoader handshake.** The bundle is installed to
-   `/var/jb/Library/PreferenceBundles` and declares `NSPrincipalClass`. If the row still does not
-   appear, the cause is almost always a missing `preferenceloader` or a stale Settings process —
-   `killall -9 Settings` from the maintainer script covers the second case.
-4. **Battery target (1–3 pp/day).** Unmeasured. The architecture is built for it (0 fps at rest,
+1. **Shader compilation on device.** The MSL has never been through a Metal compiler on this host.
+   v0.2.6 proved this risk is real: the compiler rejected the source over a two-scalar `float3`.
+   v0.2.7 fixes that specific defect and adds a static arity check, but a compiler is the only
+   authority on whether the remaining MSL is valid. If it fails again, the engine reports `ERROR`
+   and draws nothing — no crash — and `Logs/shader-compile.log` now carries the full diagnostic
+   list plus source context around every reported position.
+2. **Wallpaper container discovery.** **Resolved for iOS 16.7.16**: `PBUIWallpaperView` scored 108
+   and was accepted. The scoring list still comes from community dumps rather than Apple headers,
+   so a future build could rename things, but on this device the risk is retired.
+3. **No Metal device in the companion app.** Measured and unexplained. SpringBoard renders, the
+   editor does not. Sandbox, signature, race and IOKit were each eliminated by device evidence.
+   The editor degrades cleanly; a CPU preview is the planned workaround.
+4. **PreferenceLoader handshake.** Resolved in practice — the pane appears and writes work.
+5. **Battery target (1–3 pp/day).** Unmeasured. The architecture is built for it (0 fps at rest,
    sensors off when the screen is off), but only a real 24 h A/B test can confirm it.
-5. **Memory.** Wallpaper textures are capped at 2436 px on the long edge (~24 MB RGBA) and the
+6. **Memory.** Wallpaper textures are capped at 2436 px on the long edge (~24 MB RGBA) and the
    mask is a single channel ≤ 768 px (~0.6 MB). Under the 50 MB goal in theory; unmeasured.
 
 ---
 
 ## Next steps (in order)
 
-1. Install `0.2.0` on the iPhone X and confirm three things: the app launches, the icon renders,
-   `Settings → OriginLiquid` appears.
-2. Run `Проверить совместимость` and report the shader result — this is the single biggest unknown.
-3. Tune the Water Drop look against the reference frames in `ref_frames/`.
+1. Install `0.2.7` on the iPhone X and read the log. Two lines decide everything:
+   `shader library compiled in N ms` and `layer attached to PBUIWallpaperView`.
+2. If compilation still fails, send `Logs/shader-compile.log` — it now contains the complete
+   diagnostic list with the offending source lines, so one run is enough.
+3. Confirm the effect is visible on the lock screen, then tune the Water Drop look against the
+   reference frames in `ref_frames/`.
 4. Measure frame time at each profile with the diagnostics overlay; confirm idle freeze.
-5. 24 h battery A/B with the effect on/off at equal brightness.
-6. Only then: enable the lock screen integration by default and move on to §8.8 effects.
+5. Decide the editor preview strategy (CPU preview vs. solving the app-side Metal refusal).
+6. 24 h battery A/B with the effect on/off at equal brightness.
+7. Only then: enable the lock screen integration by default and move on to §8.8 effects.
