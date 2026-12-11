@@ -73,58 +73,62 @@ static uint32_t OLCodeSignFlags(void) {
 }
 
 // Walks IOKit for the GPU driver service and reports what this process can see.
-// Metal is a thin layer over exactly this: when MTLCreateSystemDefaultDevice
-// returns nil while the same function address returns a device in SpringBoard,
-// the interesting question is no longer what Metal thinks but whether the
-// service is visible and openable from here at all.
+//
+// The first version matched only "IOAccelerator" and returned 0 in SpringBoard
+// as well - where Metal demonstrably works - because IOServiceMatching compares
+// class names exactly and does not match subclasses. On iOS the concrete driver
+// class is AGXAccelerator, so every plausible name is tried and each count is
+// logged. A name that returns 0 everywhere is noise; a name that returns >0 in
+// one process and 0 in another is the answer.
 static void OLProbeIOAccelerator(NSString *context) {
-    io_iterator_t iterator = 0;
-    CFMutableDictionaryRef match = IOServiceMatching("IOAccelerator");
-    if (!match) {
-        OLLogError(@"io probe (%@): IOServiceMatching returned NULL", context);
-        return;
+    static const char *kNames[] = {"AGXAccelerator", "IOAccelerator", "IOGPU", "IOGPUDevice"};
+
+    for (size_t i = 0; i < sizeof(kNames) / sizeof(kNames[0]); i++) {
+        io_iterator_t iterator = 0;
+        CFMutableDictionaryRef match = IOServiceMatching(kNames[i]);
+        if (!match) {
+            OLLogInfo(@"io probe (%@): %s -> no such class", context, kNames[i]);
+            continue;
+        }
+
+        // MACH_PORT_NULL rather than kIOMainPortDefault: the latter only exists
+        // in newer SDKs, and 0 is the same value on every iOS version we target.
+        kern_return_t kr = IOServiceGetMatchingServices(MACH_PORT_NULL, match, &iterator);
+        if (kr != KERN_SUCCESS) {
+            OLLogError(@"io probe (%@): %s kr=0x%x", context, kNames[i], kr);
+            continue;
+        }
+
+        int count = 0;
+        io_object_t first = 0;
+        io_object_t service = 0;
+        while ((service = IOIteratorNext(iterator)) != 0) {
+            if (first == 0) first = service;
+            else IOObjectRelease(service);
+            count++;
+        }
+        IOObjectRelease(iterator);
+
+        OLLogInfo(@"io probe (%@): %s -> %d service(s)", context, kNames[i], count);
+
+        if (first == 0) continue;
+
+        io_name_t className = {0};
+        if (IOObjectGetClass(first, className) == KERN_SUCCESS) {
+            OLLogInfo(@"io probe (%@): %s first class %s", context, kNames[i], className);
+        }
+
+        // Type 0 is not the user client type Metal uses, so a failure here is
+        // not proof of anything by itself - but the error code separates "not
+        // permitted" from "no such type", and that distinction is the point.
+        io_connect_t connection = 0;
+        kern_return_t openKR = IOServiceOpen(first, mach_task_self(), 0, &connection);
+        OLLogInfo(@"io probe (%@): %s IOServiceOpen(type 0) kr=0x%x%s", context, kNames[i],
+                  openKR, openKR == KERN_SUCCESS ? " (opened)" : "");
+        if (openKR == KERN_SUCCESS) IOServiceClose(connection);
+
+        IOObjectRelease(first);
     }
-
-    // MACH_PORT_NULL rather than kIOMainPortDefault: the latter only exists in
-    // newer SDKs, and 0 is the same value on every iOS version we target.
-    kern_return_t kr = IOServiceGetMatchingServices(MACH_PORT_NULL, match, &iterator);
-    if (kr != KERN_SUCCESS) {
-        OLLogError(@"io probe (%@): IOServiceGetMatchingServices kr=0x%x", context, kr);
-        return;
-    }
-
-    int count = 0;
-    io_object_t first = 0;
-    io_object_t service = 0;
-    while ((service = IOIteratorNext(iterator)) != 0) {
-        if (count == 0) first = service;
-        else IOObjectRelease(service);
-        count++;
-    }
-    IOObjectRelease(iterator);
-
-    OLLogInfo(@"io probe (%@): %d IOAccelerator service(s)", context, count);
-    if (count == 0) {
-        // The driver service is invisible to this process. That is an IOKit or
-        // entitlement wall, not a Metal decision.
-        return;
-    }
-
-    io_name_t className = {0};
-    if (IOObjectGetClass(first, className) == KERN_SUCCESS) {
-        OLLogInfo(@"io probe (%@): first service class %s", context, className);
-    }
-
-    // Type 0 is not the user client type Metal uses, so a failure here is not
-    // proof of anything by itself - but the error code separates "not
-    // permitted" from "no such type", and that distinction is the whole point.
-    io_connect_t connection = 0;
-    kern_return_t openKR = IOServiceOpen(first, mach_task_self(), 0, &connection);
-    OLLogInfo(@"io probe (%@): IOServiceOpen(type 0) kr=0x%x%s", context, openKR,
-              openKR == KERN_SUCCESS ? " (opened)" : "");
-    if (openKR == KERN_SUCCESS) IOServiceClose(connection);
-
-    IOObjectRelease(first);
 }
 
 + (void)logGPUProbeOnce:(NSString *)context {

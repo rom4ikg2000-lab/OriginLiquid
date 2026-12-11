@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.2.6 — the IOKit probe was measuring nothing
+
+0.2.5 produced a negative result worth more than a positive one:
+
+```
+[SpringBoard:2013] io probe (springboard): 0 IOAccelerator service(s)
+[SpringBoard:2013] gpu probe (springboard): device ok via MTLCreateSystemDefaultDevice
+```
+
+SpringBoard sees **zero** IOAccelerator services and still gets a working GPU. `IOServiceMatching`
+compares class names exactly and does not match subclasses, and on iOS the concrete driver class
+is `AGXAccelerator`. A name that returns 0 everywhere cannot be compared.
+
+### Fixed
+
+* The IOKit probe tries `AGXAccelerator`, `IOAccelerator`, `IOGPU` and `IOGPUDevice` and logs a
+  count per name. Noise names return 0 everywhere; the useful name returns >0 in one process and
+  0 in another.
+
+### Note on the previous run
+
+No app-side probe exists for 0.2.5 - only SpringBoard restarted after that install - so that
+comparison had a single side. The release notes now say so, and the next run has to launch
+Settings, Photos and the companion app before the log means anything.
+
 ## 0.2.5 — ask IOKit directly, because Metal is not the one refusing
 
 0.2.4 removed the last two suspects:

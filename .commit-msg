@@ -1,15 +1,13 @@
-v0.2.5: probe IOKit directly instead of asking Metal
+v0.2.6: try the real GPU driver class name in the IOKit probe
 
-0.2.4 eliminated the last two suspects: codesign flags are bit-identical
-(0x2600100f, platform=1) and MTLCreateSystemDefaultDevice resolves to the same
-address in both processes, yet SpringBoard gets a device and the app gets nil.
-The refusal therefore happens inside Metal while it opens the GPU service, so
-the next measurement has to be below Metal.
+The 0.2.5 probe was measuring nothing. It matched only "IOAccelerator" and got
+0 in SpringBoard too - the process where Metal demonstrably works. The cause is
+that IOServiceMatching compares class names exactly and does not match
+subclasses; on iOS the concrete driver class is AGXAccelerator.
 
-OLProbeIOAccelerator walks IOServiceMatching(IOAccelerator) and reports the
-service count, the first service class, and the kern_return_t from
-IOServiceOpen. That distinguishes three diagnoses which are indistinguishable
-from above: service not visible at all, service visible but not permitted, and
-service visible and openable - meaning Metal itself is the one refusing.
+The probe now tries AGXAccelerator, IOAccelerator, IOGPU and IOGPUDevice, and
+logs the count for each. A name that returns 0 everywhere is noise; a name that
+returns >0 in one process and 0 in another is the answer.
 
-IOKit is now linked into all three targets.
+Also worth recording: no app-side probe exists for 0.2.5 at all. Only
+SpringBoard restarted after that install, so the comparison had one side.
