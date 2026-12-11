@@ -144,32 +144,29 @@ rm -rf /var/mobile/Library/OriginLiquid     # темы, конфиг, логи
 
 ## Статус проекта
 
-Это **v0.2.7**. Установка, раздел в «Настройках», поиск контейнера обоев и получение GPU внутри
-SpringBoard — **проверены на устройстве**. Отрисовка кадра — ещё нет.
-
-Что реально показал iPhone X (iOS 16.7.16, A11, palera1n rootless), а не предположения:
+Это **v0.2.7** — первая версия, которая **скомпилировала шейдеры и привязала слой к обоям прямо на
+устройстве**:
 
 ```
-[SpringBoard:2092] [INFO] Metal device ready: Apple A11 GPU (apple4) via MTLCreateSystemDefaultDevice
-[SpringBoard:2092] [INFO] evaluate attach (screen on): locked=1 blanked=0 shouldAttach=1
-[SpringBoard:2092] [INFO] wallpaper container found: PBUIWallpaperView (score 108)
-[SpringBoard:2092] [ERROR] engine setup failed: program_source:348:17: warning: unused variable 'aspect'
+20:39:11 [SpringBoard:2092] [ERROR] shader compile failed (335.1 ms): ... unused variable 'aspect'
+20:46:47 [SpringBoard:2092] [ERROR] shader compile failed (90.8 ms):  ... unused variable 'aspect'
+20:48:05 [SpringBoard:2092] [ERROR] shader compile failed (88.3 ms):  ... unused variable 'aspect'
+20:49:44 [SpringBoard:2171] [INFO] shader library compiled in 283.6 ms
+20:49:45 [SpringBoard:2171] [INFO] layer attached to PBUIWallpaperView
 ```
 
-То есть весь конвейер доходил до компиляции шейдеров и падал именно там. В логе была видна
-**warning**, которая сама по себе не может сорвать компиляцию: Metal отдаёт весь список
-диагностик одной строкой, предупреждения первыми, и настоящая ошибка оставалась ниже.
-
-Настоящая ошибка была в `Shaders/SoftWaves.metal:35`:
+Четыре падения, затем чистая компиляция и привязка слоя через секунду. Причина первых трёх — в
+`Shaders/SoftWaves.metal:35`:
 
 ```metal
 float3 normal = normalize(float3(-slope * 0.6f, 1.0f));   // два скаляра — так нельзя
 ```
 
-`slope` — скаляр, поэтому это конструктор `float3` из двух скаляров. Metal принимает только
-`float3(f)`, `float3(f,f,f)`, `float3(f2,f)` и `float3(f,f2)`. В 0.2.7 это исправлено, мёртвая
-переменная `aspect` удалена, а `Scripts/validate_shaders.py` теперь ловит оба класса ошибок
-**до** сборки пакета.
+`slope` — скаляр, значит это конструктор `float3` из двух скаляров. Metal принимает только
+`float3(f)`, `float3(f,f,f)`, `float3(f2,f)` и `float3(f,f2)`. В логе при этом была видна только
+безобидная `warning` про `aspect`: Metal отдаёт весь список диагностик одной строкой,
+предупреждения первыми, и настоящая ошибка оставалась ниже. Теперь `Scripts/validate_shaders.py`
+ловит оба класса ошибок **до** сборки пакета.
 
 | Проверено | Как |
 |---|---|
@@ -182,19 +179,20 @@ float3 normal = normalize(float3(-slope * 0.6f, 1.0f));   // два скаляр
 | Структурная валидность шейдеров | `Scripts/validate_shaders.py`: 11 файлов, 738 строк, 27 функций |
 | Исправление действительно попало в бинарник | побайтовый поиск в `.deb`: `float3(-slope * 0.6f * dir, 1.0f)` — 1, сломанной формы — 0 |
 
-| Уже проверено на устройстве | |
+| Проверено на устройстве (iPhone X, iOS 16.7.16, A11, palera1n rootless) | |
 |---|---|
 | Установка `.deb` и загрузка твика в SpringBoard | да |
 | Раздел `Настройки → OriginLiquid` и запись значений | да — конфиг доезжает до SpringBoard |
 | Запуск приложения-редактора и создание `Themes/` | да |
 | Поиск контейнера обоев на экране блокировки | да — `PBUIWallpaperView` |
 | Получение Metal-устройства в SpringBoard | да — `Apple A11 GPU (apple4)` |
+| Компиляция MSL в рантайме | да — 283.6 мс |
+| Вставка слоя в контейнер обоев | да — `layer attached to PBUIWallpaperView` |
 
-| Ещё требует устройства | Почему |
+| Ещё не проверено | Почему |
 |---|---|
-| Компиляция MSL | на Linux нет Metal-компилятора; шейдеры собираются в рантайме |
-| Отрисовка кадра и внешний вид эффекта | ни один кадр ещё не отрисован |
-| Батарея, память, frame time | только измерение на железе |
+| Внешний вид эффекта | «слой привязан» ≠ «картинка правильная»; нужен скриншот с экрана блокировки |
+| Frame time, батарея, память | только измерение на железе |
 
 Отдельное известное ограничение: в приложении-редакторе `MTLCreateSystemDefaultDevice()` возвращает
 `nil`, хотя в SpringBoard тот же вызов работает. Песочница, подпись, гонка и IOKit проверены и

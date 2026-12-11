@@ -6,11 +6,13 @@ marked as unverified. Statuses:
 `IMPLEMENTED` · `BUILD_VERIFIED` · `DEVICE_VERIFIED` · `EXPERIMENTAL` ·
 `DEVICE_TEST_REQUIRED` · `BLOCKED` · `NOT_IMPLEMENTED`
 
-**The install path, the Settings pane, the wallpaper-container discovery and the GPU handle inside
-SpringBoard are `DEVICE_VERIFIED`.** The render output is not: v0.2.6 got all the way to runtime
-shader compilation and was rejected by the Metal compiler; v0.2.7 fixes the cause found in the
-source but has not been run on the device yet. "Builds" is not "works", and neither is "the bug
-looks fixed".
+**The whole attach path is `DEVICE_VERIFIED` on iOS 16.7.16**: install, Settings pane writing through
+to SpringBoard, wallpaper-container discovery, GPU handle in SpringBoard, runtime MSL compilation and
+layer insertion into `PBUIWallpaperView`. v0.2.7 was the first build in the project's history to
+compile the shaders and attach the layer on the device.
+
+What is **not** yet verified is the picture itself: that the effect is visible and looks like water.
+"Attached" means the layer is in the view hierarchy, not that the frame is correct.
 
 ---
 
@@ -88,6 +90,26 @@ non-zero exit. The shipped `0.2.7` dylib was checked byte-wise for the fixed exp
 
 **Still unproven:** that the effect renders. That needs one device run.
 
+### v0.2.7 on device: compiled and attached
+
+The run that closed the loop:
+
+```
+20:39:11 [SpringBoard:2092] [ERROR] shader compile failed (335.1 ms): ... unused variable 'aspect'
+20:46:47 [SpringBoard:2092] [ERROR] shader compile failed (90.8 ms):  ... unused variable 'aspect'
+20:48:05 [SpringBoard:2092] [ERROR] shader compile failed (88.3 ms):  ... unused variable 'aspect'
+20:49:44 [SpringBoard:2171] [INFO] shader library compiled in 283.6 ms
+20:49:45 [SpringBoard:2171] [INFO] layer attached to PBUIWallpaperView
+```
+
+Four failures, then a clean compile and an attach one second later. Note that the old log lines
+*still* show only the `unused variable` warning — that is the 0.2.6 binary, and it is exactly the
+masking that 0.2.7 fixes. The 0.2.7 process has no warning at all.
+
+Remaining question for the next run: whether `wallpaper uploaded WxH` and `engine visible` appear
+between the compile and the attach. Without a wallpaper texture the layer attaches but shows
+nothing.
+
 ---
 
 ## Verified in this environment (v0.2.7)
@@ -119,14 +141,15 @@ non-zero exit. The shipped `0.2.7` dylib was checked byte-wise for the fixed exp
 | Settings changes reaching SpringBoard without a respring | **DEVICE_VERIFIED** | `configuration reloaded (enabled=1 experimental=1)` in the SpringBoard process |
 | Lock-screen wallpaper container discovery | **DEVICE_VERIFIED** | `wallpaper container found: PBUIWallpaperView (score 108)` |
 | Metal device acquisition in SpringBoard | **DEVICE_VERIFIED** | `device ok via MTLCreateSystemDefaultDevice - Apple A11 GPU (apple4)` |
-| Metal renderer, single full-screen pass, sRGB pipeline | DEVICE_TEST_REQUIRED | v0.2.7 fixes the compile blocker; the pipeline has still never produced a frame |
-| Runtime shader compilation | DEVICE_TEST_REQUIRED | rejected in 0.2.6 (two-scalar `float3`); the cause is fixed and pre-checked, but unconfirmed on device |
+| Runtime shader compilation | **DEVICE_VERIFIED** | `shader library compiled in 283.6 ms` — the first successful compile after four failures at 88–335 ms |
+| Lock screen layer insertion | **DEVICE_VERIFIED** | `layer attached to PBUIWallpaperView`, one second after the compile |
+| Metal renderer, single full-screen pass, sRGB pipeline | DEVICE_TEST_REQUIRED | pipeline builds and the layer is attached; **no frame has been visually confirmed** |
 | 7 effects (Liquid Glass, Water Drop, Ripple, Jelly, Elastic, Soft Waves, Parallax) | DEVICE_TEST_REQUIRED | MSL has never been through a Metal compiler on this host |
 | Adaptive FPS / idle freeze / dynamic resolution | DEVICE_TEST_REQUIRED | logic is unit-testable only partially |
 | CoreMotion response with filtering | DEVICE_TEST_REQUIRED | gyro/accelerometer required |
 | Mask painting, feather, undo, PNG persistence | DEVICE_TEST_REQUIRED | CoreGraphics path compiles |
 | Theme store + ZIP import/export | DEVICE_TEST_REQUIRED | ZIP reader bounds-checked and CRC-verified |
-| Lock screen layer insertion | **EXPERIMENTAL** | container found; `insertLayer:` has not yet been reached. Failure = no effect, no crash |
+| Lock screen integration (opt-in switch) | **EXPERIMENTAL** | the layer now attaches; the feature stays behind the `Экспериментальная интеграция` switch until the effect is confirmed to look right |
 
 ## Known limitation: no Metal device in the companion app
 
@@ -157,12 +180,11 @@ SpringBoard, where it is proven to work. That is not implemented yet.
 
 ## Known risks, in order of likelihood
 
-1. **Shader compilation on device.** The MSL has never been through a Metal compiler on this host.
-   v0.2.6 proved this risk is real: the compiler rejected the source over a two-scalar `float3`.
-   v0.2.7 fixes that specific defect and adds a static arity check, but a compiler is the only
-   authority on whether the remaining MSL is valid. If it fails again, the engine reports `ERROR`
-   and draws nothing — no crash — and `Logs/shader-compile.log` now carries the full diagnostic
-   list plus source context around every reported position.
+1. **Shader compilation on device.** **Resolved in 0.2.7.** The compiler rejected the source in
+   0.2.6 over a two-scalar `float3` in `SoftWaves.metal`; the fix compiles in 283.6 ms and the
+   layer attaches. `Scripts/validate_shaders.py` now blocks that class of error at build time.
+   Residual risk: a future shader edit could introduce a defect the static checks do not model —
+   the compiler remains the only authority, and `Logs/shader-compile.log` captures its full output.
 2. **Wallpaper container discovery.** **Resolved for iOS 16.7.16**: `PBUIWallpaperView` scored 108
    and was accepted. The scoring list still comes from community dumps rather than Apple headers,
    so a future build could rename things, but on this device the risk is retired.
@@ -179,12 +201,11 @@ SpringBoard, where it is proven to work. That is not implemented yet.
 
 ## Next steps (in order)
 
-1. Install `0.2.7` on the iPhone X and read the log. Two lines decide everything:
-   `shader library compiled in N ms` and `layer attached to PBUIWallpaperView`.
-2. If compilation still fails, send `Logs/shader-compile.log` — it now contains the complete
-   diagnostic list with the offending source lines, so one run is enough.
-3. Confirm the effect is visible on the lock screen, then tune the Water Drop look against the
-   reference frames in `ref_frames/`.
+1. ~~Install `0.2.7` and read the log~~ — **done**: `shader library compiled in 283.6 ms`,
+   `layer attached to PBUIWallpaperView`.
+2. Confirm the effect is **visible** on the lock screen and that `wallpaper uploaded WxH` and
+   `engine visible` appear in the log. Attached is not the same as drawn.
+3. Tune the Water Drop look against the reference frames in `ref_frames/`.
 4. Measure frame time at each profile with the diagnostics overlay; confirm idle freeze.
 5. Decide the editor preview strategy (CPU preview vs. solving the app-side Metal refusal).
 6. 24 h battery A/B with the effect on/off at equal brightness.

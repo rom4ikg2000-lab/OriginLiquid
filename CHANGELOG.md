@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.2.7 — confirmed on device
+
+The device run that closed the loop:
+
+```
+20:39:11 [SpringBoard:2092] [ERROR] shader compile failed (335.1 ms): ... unused variable 'aspect'
+20:46:47 [SpringBoard:2092] [ERROR] shader compile failed (90.8 ms):  ... unused variable 'aspect'
+20:48:05 [SpringBoard:2092] [ERROR] shader compile failed (88.3 ms):  ... unused variable 'aspect'
+20:49:44 [SpringBoard:2171] [INFO] shader library compiled in 283.6 ms
+20:49:45 [SpringBoard:2171] [INFO] layer attached to PBUIWallpaperView
+```
+
+Four failures, then a clean compile and an attach one second later. The old lines *still* show only
+the `unused variable` warning — that is the 0.2.6 binary, and it is exactly the masking this release
+removes. The 0.2.7 process has no warning at all.
+
+Not yet claimed: that the frame looks right. Attached means the layer is in the hierarchy; the
+picture itself still needs a screenshot from the lock screen.
+
 ## 0.2.7 — the shader never compiled, and the log hid why
 
 0.2.6 finally got the whole pipeline running inside SpringBoard and stopped at the last step:
