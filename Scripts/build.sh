@@ -29,6 +29,28 @@ if [ ! -d "$THEOS_DIR" ]; then
 fi
 export THEOS="$THEOS_DIR"
 
+# The version lives in four places (control, OL_VERSION_STRING, both
+# Info.plists). 0.2.0 shipped with OL_VERSION_STRING still saying "0.1.0-dev",
+# so the diagnostics report lied about which build was running. Fail the build
+# instead of shipping that again. Sources may have CRLF endings, hence the
+# octal \015 strip rather than a literal carriage return in the script.
+cr() { tr -d '\015'; }
+
+CTL_VERSION="$(sed -n 's/^Version:[[:space:]]*//p' "$SRC/control" | head -1 | cr)"
+HDR_VERSION="$(sed -n 's/.*OL_VERSION_STRING[[:space:]]*@"\([^"]*\)".*/\1/p' "$SRC/Shared/OLConstants.h" | head -1 | cr)"
+APP_VERSION="$(sed -n '/CFBundleShortVersionString/{n;s/.*<string>\(.*\)<\/string>.*/\1/p;}' "$SRC/app/Resources/Info.plist" | head -1 | cr)"
+PREFS_VERSION="$(sed -n '/CFBundleShortVersionString/{n;s/.*<string>\(.*\)<\/string>.*/\1/p;}' "$SRC/prefs/Resources/Info.plist" | head -1 | cr)"
+
+for pair in "control:$CTL_VERSION" "OLConstants.h:$HDR_VERSION" \
+            "app/Info.plist:$APP_VERSION" "prefs/Info.plist:$PREFS_VERSION"; do
+  name="${pair%%:*}"; value="${pair#*:}"
+  if [ "$value" != "$CTL_VERSION" ]; then
+    echo "error: version mismatch - control says '$CTL_VERSION' but $name says '$value'" >&2
+    exit 1
+  fi
+done
+echo "version: $CTL_VERSION (control, OLConstants.h, app, prefs all agree)"
+
 echo "== OriginLiquid build =="
 echo "source : $SRC"
 echo "staging: $BUILD"

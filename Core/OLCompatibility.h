@@ -3,6 +3,7 @@
 // every private symbol is looked up at runtime and every hook is guarded.
 
 #import <Foundation/Foundation.h>
+#import <Metal/Metal.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -16,6 +17,12 @@ NS_ASSUME_NONNULL_BEGIN
 // engine refuses to start (better a static wallpaper than a respring loop).
 + (BOOL)isSupportedOS;
 + (BOOL)isSupportedArchitecture;
+
+// The one place the engine asks for a GPU. MTLCreateSystemDefaultDevice() can
+// return nil inside a jailbreak-injected process even when the hardware is
+// fine, so this falls back to MTLCopyAllDevices(). `how` reports which path
+// was taken, for the log and the diagnostics screen.
++ (nullable id<MTLDevice>)defaultDeviceWithMethod:(NSString *_Nullable *_Nullable)how;
 
 // Human readable summary for the diagnostics screen.
 + (NSString *)summary;

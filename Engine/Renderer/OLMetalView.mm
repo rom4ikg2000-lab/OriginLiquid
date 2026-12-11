@@ -12,6 +12,7 @@
 #import "OLConfiguration.h"
 #import "OLConstants.h"
 #import "OLLogger.h"
+#import "OLCompatibility.h"
 
 #include "OLPhysicsEngine.h"
 #include "OLGeometry.h"
@@ -19,6 +20,7 @@
 #include "OLInputFilter.h"
 
 using namespace ol;
+
 
 @interface OLMetalView ()
 - (void)tick:(CADisplayLink *)link;
@@ -147,16 +149,19 @@ using namespace ol;
 - (BOOL)setupIfNeeded:(NSError **)error {
     if (_ready) return YES;
 
-    _device = MTLCreateSystemDefaultDevice();
+    NSString *how = nil;
+    _device = [OLCompatibility defaultDeviceWithMethod:&how];
     if (!_device) {
         _state.setState(EngineState::Error, StateReason::MetalFailure);
         if (error) {
             *error = [NSError errorWithDomain:@"OriginLiquid" code:100
-                                    userInfo:@{NSLocalizedDescriptionKey: @"MTLCreateSystemDefaultDevice returned nil"}];
+                                    userInfo:@{NSLocalizedDescriptionKey:
+                                        [NSString stringWithFormat:@"no Metal device (%@)", how ?: @"?"]}];
         }
-        OLLogError(@"no Metal device");
+        OLLogError(@"no Metal device: %@", how ?: @"?");
         return NO;
     }
+    OLLogInfo(@"Metal device ready: %@ via %@", _device.name ?: @"?", how ?: @"?");
 
     // sRGB everywhere: sampling and writing are converted by the hardware, so
     // the lighting maths happens in linear space.

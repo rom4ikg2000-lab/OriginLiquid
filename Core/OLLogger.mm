@@ -18,6 +18,21 @@ static void OLLogInitIfNeeded(void) {
     });
 }
 
+// SpringBoard and the companion app write to the same log file, so every line
+// has to say which process produced it. Without this tag a "no Metal device"
+// line is unattributable, which is exactly the dead end hit on the first
+// device run of 0.2.0.
+static NSString *OLLogProcessTag(void) {
+    static NSString *tag = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSProcessInfo *pi = [NSProcessInfo processInfo];
+        tag = [NSString stringWithFormat:@"%@:%d", pi.processName ?: @"?",
+                                         (int)pi.processIdentifier];
+    });
+    return tag;
+}
+
 void OLLogSetEnabled(BOOL enabled) {
     OLLogInitIfNeeded();
     gEnabled = enabled;
@@ -30,8 +45,8 @@ BOOL OLLogIsEnabled(void) {
 static void OLLogV(NSString *level, NSString *fmt, va_list args) {
     OLLogInitIfNeeded();
     NSString *msg = [[NSString alloc] initWithFormat:fmt arguments:args];
-    NSString *line = [NSString stringWithFormat:@"%@ [%@] %@",
-                      [NSDate date].description, level, msg];
+    NSString *line = [NSString stringWithFormat:@"%@ [%@] [%@] %@",
+                      [NSDate date].description, OLLogProcessTag(), level, msg];
 
     dispatch_async(gQueue, ^{
         if (gRing.count >= kRingLimit) {

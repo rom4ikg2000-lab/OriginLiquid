@@ -36,6 +36,9 @@ Real output from the iPhone, not assumptions:
 | Home screen icon was the generic white placeholder (four diagonal circles) | `Info.plist` had no `CFBundleIcons`. Fixed: three generated PNGs + `CFBundleIcons`. |
 | Settings had no OriginLiquid row | v0.1.0 shipped no PreferenceBundle at all. Fixed in v0.2.0. |
 | Tweak dylib loaded into SpringBoard with the expected entitlements | Injection filter and packaging are correct. |
+| App launched and saved a theme (`Themes/` created 22:56) | The Auto Layout crash is gone. |
+| `[ERROR] no Metal device` in the shared log, process unknown | v0.2.0 could not attribute the line. v0.2.1 tags every line with `process:pid` and falls back to `MTLCopyAllDevices()`. |
+| `evaluate attach ... shouldAttach=0` on every lock | Correct: `Экспериментальная интеграция` was off. Not a defect. |
 | `/var/mobile/Library/OriginLiquid/` created on first run | Data-directory creation path works. |
 
 ---

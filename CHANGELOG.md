@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.2.1 — the log finally says which process is talking
+
+v0.2.0 installed correctly and the tweak loaded into SpringBoard, but the first device log
+contained `[ERROR] no Metal device` with no way to tell whether it came from SpringBoard or from
+the companion app — and no way to tell whether the GPU was actually unavailable. This release is
+about closing that hole, plus one attempt at fixing the failure outright.
+
+### Added
+
+* **Every log line now carries `process:pid`.** `[SpringBoard:184]` vs `[OriginLiquidEditor:912]`
+  is the difference between "the tweak cannot render" and "the preview cannot render", and v0.2.0
+  could not tell them apart.
+* **GPU acquisition has a fallback.** `MTLCreateSystemDefaultDevice()` can return nil inside a
+  jailbreak-injected process while the hardware is healthy. `OLCompatibility
+  +defaultDeviceWithMethod:` now retries through `MTLCopyAllDevices()`, resolved with `dlsym` so a
+  platform without the symbol still links. The method that succeeded is logged.
+* **The compatibility report describes the GPU** instead of printing a bare `metal: 0/1`: the
+  device name, the highest supported Apple GPU family, and `isLowPower`.
+* **`build.sh` refuses to build when the four version numbers disagree.** 0.2.0 shipped with
+  `OL_VERSION_STRING` still reading `0.1.0-dev`, so the diagnostics report named the wrong build.
+
+### Fixed
+
+* Compatibility check no longer hands a nil device to the shader library and reports a misleading
+  "compile failed" — it says `shader library: SKIPPED - no Metal device (reason)`.
+* `build.sh` wrote CRLF into `control`, which Theos rejects with
+  `control file contains Windows/Macintosh line endings`. Sources are now normalised to LF.
+
+### Note on the device
+
+The lock screen effect still does not attach with default settings, by design: it requires
+`Экспериментальная интеграция` to be switched on, and the 0.2.0 log shows
+`evaluate attach ... shouldAttach=0` on every lock, which is correct behaviour for that setting.
+
 ## 0.2.0 — settings where they belong, and an app that opens
 
 Everything here came out of the first device run of 0.1.0. Three of the five items are bug fixes

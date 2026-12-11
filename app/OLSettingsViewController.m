@@ -275,14 +275,22 @@
     // device whether the embedded MSL is accepted, since the build host has no
     // Metal compiler.
     NSError *shaderError = nil;
-    id<MTLDevice> device = MTLCreateSystemDefaultDevice();
-    id<MTLLibrary> lib = [OLShaderLibrary sharedLibraryForDevice:device error:&shaderError];
-    if (lib) {
+    NSString *how = nil;
+    id<MTLDevice> device = [OLCompatibility defaultDeviceWithMethod:&how];
+    if (!device) {
+        // Say so plainly instead of handing nil to the shader library and
+        // reporting a misleading compile failure.
         candidates = [candidates stringByAppendingFormat:
-                      @"\nshader library: OK (%.1f ms)", [OLShaderLibrary lastCompileDuration] * 1000.0];
+                      @"\nshader library: SKIPPED - no Metal device (%@)", how ?: @"?"];
     } else {
-        candidates = [candidates stringByAppendingFormat:@"\nshader library: FAILED\n%@",
-                      shaderError.localizedDescription ?: [OLShaderLibrary lastCompileLog]];
+        id<MTLLibrary> lib = [OLShaderLibrary sharedLibraryForDevice:device error:&shaderError];
+        if (lib) {
+            candidates = [candidates stringByAppendingFormat:
+                          @"\nshader library: OK (%.1f ms)", [OLShaderLibrary lastCompileDuration] * 1000.0];
+        } else {
+            candidates = [candidates stringByAppendingFormat:@"\nshader library: FAILED\n%@",
+                          shaderError.localizedDescription ?: [OLShaderLibrary lastCompileLog]];
+        }
     }
 
     UIAlertController *a = [UIAlertController alertControllerWithTitle:OLL(@"settings.compat")
