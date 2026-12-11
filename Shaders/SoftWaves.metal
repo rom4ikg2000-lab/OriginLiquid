@@ -32,7 +32,10 @@ inline float3 ol_soft_waves_apply(float2 uv,
     float sy = u.uvTransform.columns[1][1];
     float3 refracted = ol_sampleWallpaper(wp, imageUV + offset * float2(sx, sy), texelSize);
 
-    float3 normal = normalize(float3(-slope * 0.6f, 1.0f));
+    // Tilt the normal along the wave direction. `slope` is a scalar, so the
+    // x/y pair has to come from `dir`: float3(scalar, scalar) is not a valid
+    // Metal constructor and fails to compile.
+    float3 normal = normalize(float3(-slope * 0.6f * dir, 1.0f));
     float3 lit = ol_lightSurface(refracted, normal, highlight * 0.30f, 0.03f, 0.995f);
 
     // Gentle brightness modulation follows the crest.

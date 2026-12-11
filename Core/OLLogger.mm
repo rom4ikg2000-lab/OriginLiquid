@@ -42,11 +42,33 @@ BOOL OLLogIsEnabled(void) {
     return gEnabled;
 }
 
+// Multi-line messages (Metal compile diagnostics are the main case) must keep
+// their process tag on every line. Otherwise everything after the first line
+// lands in the log unattributed, and `grep SpringBoard` misses the real error
+// while still showing the harmless warning above it. That exact situation cost
+// a full build-install-reboot cycle on 0.2.6.
+static NSString *OLLogComposeLine(NSString *level, NSString *msg) {
+    NSString *prefix = [NSString stringWithFormat:@"%@ [%@] [%@] ",
+                        [NSDate date].description, OLLogProcessTag(), level];
+    if ([msg rangeOfString:@"\n"].location == NSNotFound) {
+        return [prefix stringByAppendingString:msg];
+    }
+    NSMutableArray<NSString *> *out = [NSMutableArray array];
+    NSArray<NSString *> *parts = [msg componentsSeparatedByString:@"\n"];
+    for (NSUInteger i = 0; i < parts.count; i++) {
+        if (i == 0) {
+            [out addObject:[prefix stringByAppendingString:parts[i]]];
+        } else {
+            [out addObject:[NSString stringWithFormat:@"%@  | %@", prefix, parts[i]]];
+        }
+    }
+    return [out componentsJoinedByString:@"\n"];
+}
+
 static void OLLogV(NSString *level, NSString *fmt, va_list args) {
     OLLogInitIfNeeded();
     NSString *msg = [[NSString alloc] initWithFormat:fmt arguments:args];
-    NSString *line = [NSString stringWithFormat:@"%@ [%@] [%@] %@",
-                      [NSDate date].description, OLLogProcessTag(), level, msg];
+    NSString *line = OLLogComposeLine(level, msg);
 
     dispatch_async(gQueue, ^{
         if (gRing.count >= kRingLimit) {

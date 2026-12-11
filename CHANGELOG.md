@@ -1,5 +1,60 @@
 # Changelog
 
+## 0.2.7 — the shader never compiled, and the log hid why
+
+0.2.6 finally got the whole pipeline running inside SpringBoard and stopped at the last step:
+
+```
+20:39:40 evaluate attach (screen on): locked=1 blanked=0 shouldAttach=1
+20:39:47 wallpaper container found: PBUIWallpaperView (score 108)
+20:39:48 [ERROR] engine setup failed: program_source:348:17: warning: unused variable 'aspect'
+```
+
+GPU device obtained, wallpaper container discovered, runtime MSL compilation attempted — and
+rejected. The message shown is a **warning**, which cannot fail a compile on its own. Metal returns
+its entire diagnostic list as one string, warnings first, so the single-line log was showing the
+first entry and hiding the real error below it.
+
+Reading the sources by hand found the actual error, and it had nothing to do with `aspect`:
+
+```metal
+// Shaders/SoftWaves.metal:35
+float3 normal = normalize(float3(-slope * 0.6f, 1.0f));
+```
+
+`slope` is a scalar, so that is a **two-scalar** `float3` constructor. Metal only accepts
+`float3(f)`, `float3(f,f,f)`, `float3(f2,f)` and `float3(f,f2)`. Every other `float3(vector, scalar)`
+in the shaders is legal; this was the only one passing two scalars.
+
+### Fixed
+
+* **`Shaders/SoftWaves.metal`** — the normal now tilts along the wave direction:
+  `float3(-slope * 0.6f * dir, 1.0f)`. This is also the physically correct axis, since `dir` is the
+  direction the wave travels.
+* **`Shaders/WaterDrop.metal`** — removed the dead `const float aspect` in `ol_water_drop_apply`.
+  The aspect correction already happens inside `ol_dropletSpace`; the duplicate was never read.
+* **`Core/OLLogger.mm`** — multi-line messages now get the timestamp and `process:pid` tag on every
+  line, not just the first. Any diagnostic after line one used to land in the log unattributed, so
+  grepping for `SpringBoard` showed the harmless warning and skipped the error.
+* **`Engine/Renderer/OLShaderLibrary.mm`** — a compile failure now expands every
+  `program_source:LINE:COL` reference into numbered source context, is logged in full, and is
+  written to `Logs/shader-compile.log`. A library returned *together with* a diagnostics object is
+  now treated as success instead of being thrown away.
+
+### Added
+
+* **`Scripts/validate_shaders.py`** grew two checks that would have caught both defects before the
+  build: vector-constructor arity (type-aware, so `float3(float2, float)` stays legal) and dead
+  local variables. Verified by reintroducing both bugs into a scratch copy — the validator reports
+  `SoftWaves.metal:38` and `WaterDrop.metal:38` and exits non-zero.
+
+### Honest status
+
+This is the first release whose fix is *provable on paper* rather than hopeful: the error class is
+now mechanically detected before packaging. It is still not proof of a working effect. What 0.2.7
+has to show on device is `shader library compiled in N ms` followed by
+`layer attached to PBUIWallpaperView`.
+
 ## 0.2.6 — the IOKit probe was measuring nothing
 
 0.2.5 produced a negative result worth more than a positive one:

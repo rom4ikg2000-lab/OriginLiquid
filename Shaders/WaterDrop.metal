@@ -35,7 +35,6 @@ inline float3 ol_water_drop_apply(float2 uv,
                                   constant OLUniforms &u,
                                   texture2d<float> wp,
                                   float2 texelSize) {
-    const float aspect = max(u.viewport.z, 0.0001f);
     const float intensity = u.p0.x;
     const float refraction = u.p0.y;
     const float highlight = u.p1.y;
