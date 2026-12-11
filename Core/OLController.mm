@@ -163,6 +163,11 @@
 #pragma mark - Attach / detach
 
 - (void)evaluateAttachmentWithReason:(NSString *)reason {
+    // Settings.app writes the same CFPreferences domain this process reads, so
+    // re-reading here makes every toggle take effect on the next lock without a
+    // respring and without relying on a cross-process notification.
+    [[OLConfiguration sharedConfiguration] reload];
+
     OLConfiguration *config = [OLConfiguration sharedConfiguration];
     BOOL shouldAttach = config.enabled &&
                         config.lockScreenEnabled &&

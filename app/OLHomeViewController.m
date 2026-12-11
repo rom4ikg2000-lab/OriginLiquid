@@ -81,6 +81,12 @@
         self->_fpsValue.text = [NSString stringWithFormat:@"%.0f fps · %.1f ms", fps, frameMs];
     };
 
+    // The card must be in the view hierarchy BEFORE a constraint between it and
+    // self.view is activated. Otherwise UIKit raises
+    // NSLayoutConstraintIsPotentiallyDanglyInContainer ("no common ancestor")
+    // and the app aborts during viewDidLoad. This was a real crash on device.
+    [stack addArrangedSubview:previewCard];
+
     [NSLayoutConstraint activateConstraints:@[
         [_preview.leadingAnchor constraintEqualToAnchor:previewCard.leadingAnchor],
         [_preview.trailingAnchor constraintEqualToAnchor:previewCard.trailingAnchor],
@@ -88,7 +94,6 @@
         [_preview.bottomAnchor constraintEqualToAnchor:previewCard.bottomAnchor],
         [previewCard.heightAnchor constraintEqualToAnchor:self.view.widthAnchor multiplier:1.55],
     ]];
-    [stack addArrangedSubview:previewCard];
 
     // --- Theme info ---
     _themeNameLabel = [OLUI labelWithText:OLL(@"home.no_theme") size:22 weight:UIFontWeightSemibold];

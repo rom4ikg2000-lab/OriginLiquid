@@ -1,6 +1,14 @@
 // OLConfiguration.h
-// Persistent settings with atomic writes, versioning and corruption recovery.
-// Shared by SpringBoard and the companion app through /var/mobile/Library.
+// Persistent settings shared by Settings.app (PreferenceBundle), SpringBoard
+// and the companion app.
+//
+// Storage is the CFPreferences domain "com.originliquid.tweak" — exactly the
+// domain the PreferenceBundle writes through PSSpecifier. One store, three
+// processes, no synchronisation layer and no second source of truth.
+//
+// The previous JSON file was replaced after the first device test: a
+// PreferenceBundle cannot write JSON without custom cell code, and two stores
+// would have drifted apart.
 
 #import <Foundation/Foundation.h>
 
@@ -17,13 +25,19 @@ NS_ASSUME_NONNULL_BEGIN
 
 + (instancetype)sharedConfiguration;
 
-// Reads configuration.json. Returns NO when the file was missing or corrupt
-// (defaults are then in effect). Never throws.
-- (BOOL)reload;
+// Domain shared with the PreferenceBundle (Root.plist "defaults" key).
++ (NSString *)preferencesDomain;
+
+// Re-reads every key from CFPreferences. Missing keys fall back to defaults;
+// a wrong type only affects that single key.
+- (void)reload;
+
+// Writes every key back. The Settings pane writes directly, the app uses this.
 - (BOOL)save;
+
 - (void)resetToDefaults;
 
-// Notifies other processes (SpringBoard <-> app) that settings changed.
+// Tells other processes to re-read (SpringBoard <-> app).
 - (void)postChangeNotification;
 
 @property (nonatomic) BOOL enabled;

@@ -1,0 +1,9 @@
+#!/bin/sh
+# OriginLiquid prerm — unregister the app before the files disappear.
+
+if command -v uicache >/dev/null 2>&1; then
+    uicache -a >/dev/null 2>&1 || true
+fi
+killall -9 Settings >/dev/null 2>&1 || true
+
+exit 0

@@ -1,0 +1,15 @@
+#!/bin/sh
+# OriginLiquid postrm — clean up registration and user data on removal.
+# Themes are left in place on upgrade; only a real removal clears the flag.
+
+if command -v uicache >/dev/null 2>&1; then
+    uicache -a >/dev/null 2>&1 || true
+fi
+killall -9 Settings >/dev/null 2>&1 || true
+
+# dpkg passes "remove" / "purge"; keep user themes on remove.
+if [ "$1" = "purge" ]; then
+    rm -rf /var/mobile/Library/OriginLiquid
+fi
+
+exit 0

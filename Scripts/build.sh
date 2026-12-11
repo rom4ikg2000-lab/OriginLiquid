@@ -61,6 +61,9 @@ if [ "$MODE" = "final" ]; then
   FINAL_FLAG="FINALPACKAGE=1"
 fi
 
+echo "== generating app icons =="
+python3 Scripts/make_icon.py "$BUILD/app/Resources"
+
 echo "== building companion app =="
 ( cd app && make THEOS_PACKAGE_SCHEME=rootless ARCHS=arm64 $FINAL_FLAG )
 
@@ -70,10 +73,23 @@ if [ ! -d "$APP_PATH" ]; then
   exit 1
 fi
 
-echo "== staging app into tweak layout =="
-rm -rf layout/Applications
-mkdir -p layout/Applications
+echo "== building preference bundle =="
+( cd prefs && make THEOS_PACKAGE_SCHEME=rootless ARCHS=arm64 $FINAL_FLAG )
+
+PREFS_PATH="$BUILD/prefs/.theos/obj/OriginLiquidPrefs.bundle"
+if [ ! -d "$PREFS_PATH" ]; then
+  echo "error: staged preference bundle not found at $PREFS_PATH" >&2
+  exit 1
+fi
+
+echo "== staging app + prefs into tweak layout =="
+rm -rf layout/Applications layout/Library/PreferenceBundles
+mkdir -p layout/Applications layout/Library/PreferenceBundles
 cp -a "$APP_PATH" layout/Applications/
+cp -a "$PREFS_PATH" layout/Library/PreferenceBundles/
+
+# Maintainer scripts must stay executable inside the package.
+chmod 0755 layout/DEBIAN/postinst layout/DEBIAN/prerm layout/DEBIAN/postrm 2>/dev/null || true
 
 echo "== building tweak package =="
 if [ "$MODE" = "final" ]; then
@@ -81,11 +97,19 @@ if [ "$MODE" = "final" ]; then
 fi
 # Drop previous artifacts so the package revision does not keep incrementing.
 rm -rf packages
-make package THEOS_PACKAGE_SCHEME=rootless ARCHS=arm64 $FINAL_FLAG
+# Debug builds would otherwise get an auto-incremented `-N` revision from
+# package_version.sh, which makes the artifact name change on every build and
+# breaks download links. Pin it to the version in `control` instead.
+PKG_VERSION="$(sed -n 's/^Version:[[:space:]]*//p' control | head -1)"
+make package THEOS_PACKAGE_SCHEME=rootless ARCHS=arm64 PACKAGE_VERSION="$PKG_VERSION" $FINAL_FLAG
 
 mkdir -p "$SRC/packages"
 shopt -s nullglob
 for deb in packages/*.deb; do
-  cp -f "$deb" "$SRC/packages/"
+  # When build.sh runs from inside the staging dir (SRC == BUILD) the copy is a
+  # no-op that cp reports as an error, so only copy across directories.
+  if [ "$(cd "$(dirname "$deb")" && pwd)" != "$(cd "$SRC/packages" && pwd)" ]; then
+    cp -f "$deb" "$SRC/packages/"
+  fi
   echo "package: $(basename "$deb")"
 done

@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>items</key>
+	<array>
+
+		<dict>
+			<key>cell</key><string>PSGroupSpecifier</string>
+			<key>label</key><string>OriginLiquid</string>
+			<key>footerText</key>
+			<string>Интерактивные жидкие обои для экрана блокировки. Эффект преломляет саму фотографию в реальном времени на GPU — это не видео и не анимация.</string>
+		</dict>
+
+		<dict>
+			<key>cell</key><string>PSSwitchCell</string>
+			<key>label</key><string>Включить OriginLiquid</string>
+			<key>key</key><string>enabled</string>
+			<key>defaults</key><string>com.originliquid.tweak</string>
+			<key>default</key><true/>
+			<key>PostNotification</key><string>com.originliquid.config.changed</string>
+		</dict>
+
+		<dict>
+			<key>cell</key><string>PSSwitchCell</string>
+			<key>label</key><string>Эффект на экране блокировки</string>
+			<key>key</key><string>lockScreen</string>
+			<key>defaults</key><string>com.originliquid.tweak</string>
+			<key>default</key><true/>
+			<key>PostNotification</key><string>com.originliquid.config.changed</string>
+		</dict>
+
+		<dict>
+			<key>cell</key><string>PSSwitchCell</string>
+			<key>label</key><string>Экспериментальная интеграция</string>
+			<key>key</key><string>experimentalLockScreen</string>
+			<key>defaults</key><string>com.originliquid.tweak</string>
+			<key>default</key><false/>
+			<key>PostNotification</key><string>com.originliquid.config.changed</string>
+			<key>footerText</key>
+			<string>Добавляет слой в найденный контейнер обоев. Если контейнер не найден, эффект не появится, а обои останутся стандартными.</string>
+		</dict>
+
+		<dict>
+			<key>cell</key><string>PSGroupSpecifier</string>
+			<key>label</key><string>Взаимодействие</string>
+		</dict>
+
+		<dict>
+			<key>cell</key><string>PSSwitchCell</string>
+			<key>label</key><string>Реакция на наклон</string>
+			<key>key</key><string>motion</string>
+			<key>defaults</key><string>com.originliquid.tweak</string>
+			<key>default</key><true/>
+			<key>PostNotification</key><string>com.originliquid.config.changed</string>
+			<key>footerText</key>
+			<string>Датчики работают только при включённом экране и останавливаются полностью, когда экран погашен.</string>
+		</dict>
+
+		<dict>
+			<key>cell</key><string>PSSwitchCell</string>
+			<key>label</key><string>Реакция на касания (редактор)</string>
+			<key>key</key><string>touch</string>
+			<key>defaults</key><string>com.originliquid.tweak</string>
+			<key>default</key><true/>
+			<key>PostNotification</key><string>com.originliquid.config.changed</string>
+		</dict>
+
+		<dict>
+			<key>cell</key><string>PSGroupSpecifier</string>
+			<key>label</key><string>Производительность</string>
+		</dict>
+
+		<dict>
+			<key>cell</key><string>PSListItemsCell</string>
+			<key>label</key><string>Профиль</string>
+			<key>key</key><string>profile</string>
+			<key>defaults</key><string>com.originliquid.tweak</string>
+			<key>default</key><integer>1</integer>
+			<key>values</key>
+			<array><integer>0</integer><integer>1</integer><integer>2</integer><integer>3</integer></array>
+			<key>titles</key>
+			<array>
+				<string>Экономия</string>
+				<string>Сбалансированный</string>
+				<string>Производительность</string>
+				<string>Максимум (эксп.)</string>
+			</array>
+			<key>PostNotification</key><string>com.originliquid.config.changed</string>
+		</dict>
+
+		<dict>
+			<key>cell</key><string>PSSwitchCell</string>
+			<key>label</key><string>Адаптивная частота кадров</string>
+			<key>key</key><string>adaptiveFPS</string>
+			<key>defaults</key><string>com.originliquid.tweak</string>
+			<key>default</key><true/>
+			<key>PostNotification</key><string>com.originliquid.config.changed</string>
+		</dict>
+
+		<dict>
+			<key>cell</key><string>PSSwitchCell</string>
+			<key>label</key><string>Остановка в покое</string>
+			<key>key</key><string>idleFreeze</string>
+			<key>defaults</key><string>com.originliquid.tweak</string>
+			<key>default</key><true/>
+			<key>PostNotification</key><string>com.originliquid.config.changed</string>
+			<key>footerText</key>
+			<string>Когда жидкость успокаивается, рендер останавливается полностью (0 fps). Отключение заметно увеличит расход батареи.</string>
+		</dict>
+
+		<dict>
+			<key>cell</key><string>PSSwitchCell</string>
+			<key>label</key><string>Учитывать режим энергосбережения</string>
+			<key>key</key><string>respectLowPower</string>
+			<key>defaults</key><string>com.originliquid.tweak</string>
+			<key>default</key><true/>
+			<key>PostNotification</key><string>com.originliquid.config.changed</string>
+		</dict>
+
+		<dict>
+			<key>cell</key><string>PSGroupSpecifier</string>
+			<key>label</key><string>Параметры</string>
+		</dict>
+
+		<dict>
+			<key>cell</key><string>PSSliderCell</string>
+			<key>label</key><string>Чувствительность к наклону</string>
+			<key>key</key><string>motionSensitivity</string>
+			<key>defaults</key><string>com.originliquid.tweak</string>
+			<key>default</key><real>1.0</real>
+			<key>min</key><real>0.2</real>
+			<key>max</key><real>3.0</real>
+			<key>showValue</key><true/>
+			<key>PostNotification</key><string>com.originliquid.config.changed</string>
+		</dict>
+
+		<dict>
+			<key>cell</key><string>PSSliderCell</string>
+			<key>label</key><string>Интенсивность эффекта</string>
+			<key>key</key><string>effectIntensity</string>
+			<key>defaults</key><string>com.originliquid.tweak</string>
+			<key>default</key><real>0.92</real>
+			<key>min</key><real>0.0</real>
+			<key>max</key><real>1.0</real>
+			<key>showValue</key><true/>
+			<key>PostNotification</key><string>com.originliquid.config.changed</string>
+		</dict>
+
+		<dict>
+			<key>cell</key><string>PSSliderCell</string>
+			<key>label</key><string>Преломление</string>
+			<key>key</key><string>refraction</string>
+			<key>defaults</key><string>com.originliquid.tweak</string>
+			<key>default</key><real>1.0</real>
+			<key>min</key><real>0.0</real>
+			<key>max</key><real>2.0</real>
+			<key>showValue</key><true/>
+			<key>PostNotification</key><string>com.originliquid.config.changed</string>
+		</dict>
+
+		<dict>
+			<key>cell</key><string>PSSliderCell</string>
+			<key>label</key><string>Затухание физики</string>
+			<key>key</key><string>damping</string>
+			<key>defaults</key><string>com.originliquid.tweak</string>
+			<key>default</key><real>1.0</real>
+			<key>min</key><real>0.2</real>
+			<key>max</key><real>2.0</real>
+			<key>showValue</key><true/>
+			<key>PostNotification</key><string>com.originliquid.config.changed</string>
+		</dict>
+
+		<dict>
+			<key>cell</key><string>PSGroupSpecifier</string>
+			<key>label</key><string>Диагностика</string>
+		</dict>
+
+		<dict>
+			<key>cell</key><string>PSSwitchCell</string>
+			<key>label</key><string>Журналирование</string>
+			<key>key</key><string>debugLogging</string>
+			<key>defaults</key><string>com.originliquid.tweak</string>
+			<key>default</key><false/>
+		</dict>
+
+		<dict>
+			<key>cell</key><string>PSButtonCell</string>
+			<key>label</key><string>Открыть редактор</string>
+			<key>action</key><string>openEditor:</string>
+			<key>alignment</key><integer>1</integer>
+		</dict>
+
+		<dict>
+			<key>cell</key><string>PSButtonCell</string>
+			<key>label</key><string>Перечитать конфигурацию</string>
+			<key>action</key><string>reloadConfiguration:</string>
+			<key>alignment</key><integer>1</integer>
+		</dict>
+
+		<dict>
+			<key>cell</key><string>PSButtonCell</string>
+			<key>label</key><string>Проверить совместимость</string>
+			<key>action</key><string>showCompatibility:</string>
+			<key>alignment</key><integer>1</integer>
+		</dict>
+
+		<dict>
+			<key>cell</key><string>PSButtonCell</string>
+			<key>label</key><string>Экспорт диагностики</string>
+			<key>action</key><string>exportDiagnostics:</string>
+			<key>alignment</key><integer>1</integer>
+		</dict>
+
+		<dict>
+			<key>cell</key><string>PSButtonCell</string>
+			<key>label</key><string>Восстановить стандартные обои</string>
+			<key>action</key><string>restoreStock:</string>
+			<key>alignment</key><integer>1</integer>
+		</dict>
+
+		<dict>
+			<key>cell</key><string>PSButtonCell</string>
+			<key>label</key><string>Сбросить настройки</string>
+			<key>action</key><string>resetSettings:</string>
+			<key>alignment</key><integer>1</integer>
+		</dict>
+
+		<dict>
+			<key>cell</key><string>PSGroupSpecifier</string>
+			<key>footerText</key><string>Версия 0.2.0 · iPhone X / iOS 16 · rootless</string>
+		</dict>
+
+	</array>
+</dict>
+</plist>

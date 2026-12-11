@@ -1,0 +1,22 @@
+#!/bin/sh
+# OriginLiquid postinst — runs after the package is unpacked.
+#
+# 1. Register the app with LaunchServices. On rootless installs a .app placed
+#    in /var/jb/Applications is not known to SpringBoard until uicache runs;
+#    without this the icon may appear but launching can fail.
+# 2. Drop the pre-0.2 JSON configuration: settings now live in CFPreferences
+#    (domain com.originliquid.tweak) so the Settings pane can write them.
+# 3. Reload Settings.app so the new preference pane appears immediately.
+
+PREFIX=/var/jb
+APP="$PREFIX/Applications/OriginLiquidEditor.app"
+
+rm -f /var/mobile/Library/OriginLiquid/configuration.json
+
+if [ -d "$APP" ] && command -v uicache >/dev/null 2>&1; then
+    uicache -p "$APP" >/dev/null 2>&1 || uicache -a >/dev/null 2>&1 || true
+fi
+
+killall -9 Settings >/dev/null 2>&1 || true
+
+exit 0

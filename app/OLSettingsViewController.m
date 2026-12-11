@@ -65,6 +65,13 @@
     OLConfiguration *c = [self config];
     __weak typeof(self) weakSelf = self;
 
+    // The canonical settings pane lives in Settings.app (PreferenceBundle).
+    // This screen is a mirror that writes the same CFPreferences domain.
+    UILabel *mirrorNote = [OLUI captionLabel:
+        @"Эти же настройки доступны в «Настройках» → OriginLiquid."];
+    mirrorNote.font = [UIFont systemFontOfSize:12 weight:UIFontWeightRegular];
+    [_stack addArrangedSubview:mirrorNote];
+
     [_stack addArrangedSubview:[[OLSectionHeader alloc] initWithTitle:OLL(@"settings.behaviour")]];
 
     UIView *card = [OLUI cardView];
