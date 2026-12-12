@@ -238,8 +238,10 @@ static inline void wr32(NSMutableData *d, uint32_t v) {
             return nil;
         }
 
-        // Integrity check when the entry stores a CRC.
-        if (crc != 0 && OLCRC32(payload.bytes, payload.length) != crc) {
+        // Always verify. CRC 0 is a perfectly valid checksum (e.g. an empty
+        // entry), so skipping verification when the stored value is 0 would
+        // let a corrupted entry through.
+        if (OLCRC32(payload.bytes, payload.length) != crc) {
             if (error) *error = [NSError errorWithDomain:@"OLZip" code:13
                                                 userInfo:@{NSLocalizedDescriptionKey:
                                                                [NSString stringWithFormat:@"CRC mismatch for %@", name]}];

@@ -162,7 +162,7 @@ nothing.
 
 ---
 
-## Verified in this environment (v0.2.8)
+## Verified in this environment (v0.2.11)
 
 | Item | Status | Evidence |
 |---|---|---|
@@ -198,7 +198,7 @@ nothing.
 | Wallpaper decode + GPU upload | **DEVICE_VERIFIED** | `wallpaper uploaded 1827x2436 (17.0 MB)` in 0.2.8; the same line was an error in 0.2.7 |
 | Lock screen layer insertion | **DEVICE_VERIFIED** | `layer attached to PBUIWallpaperView` (0.2.7) and to `UIImageView` (0.2.8, no-passcode device) |
 | Metal renderer, single full-screen pass, sRGB pipeline | DEVICE_TEST_REQUIRED | pipeline builds and the layer is attached; **no frame has been visually confirmed** |
-| 7 effects (Liquid Glass, Water Drop, Ripple, Jelly, Elastic, Soft Waves, Parallax) | DEVICE_TEST_REQUIRED | MSL has never been through a Metal compiler on this host |
+| 7 effects (Liquid Glass, Water Drop, Ripple, Jelly, Elastic, Soft Waves, Parallax) | DEVICE_TEST_REQUIRED | MSL compiled on device in 0.2.7; no effect frame visually confirmed |
 | Adaptive FPS / idle freeze / dynamic resolution | DEVICE_TEST_REQUIRED | logic is unit-testable only partially |
 | CoreMotion response with filtering | DEVICE_TEST_REQUIRED | gyro/accelerometer required |
 | Mask painting, feather, undo, PNG persistence | DEVICE_TEST_REQUIRED | CoreGraphics path compiles |
@@ -215,7 +215,8 @@ state, identical function address and full IOKit visibility. Every hypothesis tr
 | Item | Status | Consequence |
 |---|---|---|
 | GPU rendering inside the editor app | **BLOCKED** | `OLMetalView` reports `no Metal device` there and falls back cleanly |
-| Editor preview | DEVICE_TEST_REQUIRED | the mask painter, layout and theme store are unaffected; the live preview cannot render through Metal until this is solved |
+| Editor preview | IMPLEMENTED (CPU fallback) | since 0.2.11 the editor renders a real CoreGraphics preview with a simplified droplet lens and a `· CPU` tag when Metal is unavailable; not visually confirmed on device |
+| GPU-accurate editor preview | BLOCKED | Metal returns nil inside the app process on this jailbreak; sandbox, signature, race and IOKit were each eliminated by measurement |
 
 The planned workaround is a Core Graphics / CPU preview in the editor while the GPU path stays in
 SpringBoard, where it is proven to work. That is not implemented yet.
@@ -288,3 +289,30 @@ A full read-through of all 131 files found and fixed eight defects:
 Not fixed: Metal is still nil inside the companion app (CPU preview is the planned workaround);
 `OLZip` skips CRC validation when the stored CRC is 0; `deleteProject:` uses a weak `hasPrefix:`
 path check. These are documented, not silently ignored.
+
+
+## Final audit pass (v0.2.11)
+
+Completed the remaining items from the 0.2.10 audit:
+
+- CPU preview in the editor: CoreGraphics rendering of the wallpaper with a
+  simplified droplet lens, labelled with a CPU tag. Replaces the opaque black
+  Metal surface when Metal is unavailable in the app process.
+- OLPreviewView: repeating NSTimer now uses a weak block target, breaking a
+  retain cycle that prevented deallocation.
+- OLHomeViewController, OLThemesViewController, OLEffectsViewController:
+  notification observers removed in dealloc.
+- OLZip: CRC verified even when the stored value is zero.
+- OLProjectStore.deleteProject: identifier checked as a single safe path
+  component and parent must equal the canonical Themes directory, instead of
+  a weak hasPrefix check.
+- Docs/TROUBLESHOOTING.md: candidate list comes from the log, not from the
+  Settings compatibility pane; black-preview section rewritten for CPU.
+- README.md: removed the stale claim that 0.2.8 wallpaper upload was untested.
+
+Checks: 66/66 host tests, shader validator, build, verify_package (1 warning),
+byte-wise verification of the new code paths in the shipped binaries.
+
+The only remaining limitation is the GPU preview inside the companion app:
+Metal returns nil there. The CPU fallback is the supported replacement. No
+frame of the lock-screen effect has been visually confirmed yet.

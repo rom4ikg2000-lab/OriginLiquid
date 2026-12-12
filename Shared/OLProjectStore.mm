@@ -117,9 +117,18 @@ static const NSUInteger kMaxWallpaperBytes = 32 * 1024 * 1024;
 }
 
 - (BOOL)deleteProject:(OLProject *)project error:(NSError **)error {
-    NSString *dir = [self directoryForProject:project];
-    // Only ever remove a direct child of Themes/.
-    if (![dir hasPrefix:OLThemesDirectory()]) {
+    NSString *identifier = project.identifier ?: @"";
+    // hasPrefix: is not a containment check: "Themes_evil" also has the
+    // prefix "Themes". Require a single safe path component whose parent is
+    // exactly the canonical Themes directory.
+    BOOL safeIdentifier = identifier.length > 0 &&
+        ![identifier isEqualToString:@"."] && ![identifier isEqualToString:@".."] &&
+        [identifier rangeOfString:@"/"].location == NSNotFound &&
+        [identifier rangeOfString:@"\\"].location == NSNotFound;
+    NSString *themes = [OLThemesDirectory() stringByStandardizingPath];
+    NSString *dir = [[self directoryForProject:project] stringByStandardizingPath];
+    NSString *parent = [dir stringByDeletingLastPathComponent];
+    if (!safeIdentifier || ![parent isEqualToString:themes]) {
         if (error) {
             *error = [NSError errorWithDomain:@"OLProjectStore" code:1
                                     userInfo:@{NSLocalizedDescriptionKey: @"refusing to delete outside Themes"}];

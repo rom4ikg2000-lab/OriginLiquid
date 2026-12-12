@@ -100,9 +100,9 @@ OriginLiquid — rootless-твик для джейлбрейка iOS 16, кот�
 ### Способ 2 — SSH
 
 ```bash
-scp com.originliquid.tweak_0.2.10_iphoneos-arm64.deb root@<iphone>:/var/mobile/
+scp com.originliquid.tweak_0.2.11_iphoneos-arm64.deb root@<iphone>:/var/mobile/
 ssh root@<iphone>
-dpkg -i /var/mobile/com.originliquid.tweak_0.2.10_iphoneos-arm64.deb
+dpkg -i /var/mobile/com.originliquid.tweak_0.2.11_iphoneos-arm64.deb
 killall -9 SpringBoard
 ```
 
@@ -144,7 +144,7 @@ rm -rf /var/mobile/Library/OriginLiquid     # темы, конфиг, логи
 
 ## Статус проекта
 
-Это **v0.2.10**. Шейдеры компилируются и слой привязывается — это подтверждено на устройстве.
+Это **v0.2.11**. Шейдеры компилируются и слой привязывается — это подтверждено на устройстве.
 0.2.7 показал следующую проблему:
 
 ```
@@ -207,7 +207,7 @@ float3 normal = normalize(float3(-slope * 0.6f, 1.0f));   // два скаляр
 
 | Ещё не проверено | Почему |
 |---|---|
-| Загрузка обоев после перехода на ручной upload | в 0.2.7 падала с `Image decoding failed`; 0.2.8 исправлено, но на устройстве ещё не запускалось |
+| Загрузка обоев после перехода на ручной upload | **подтверждено на устройстве** в 0.2.8: `wallpaper uploaded 1827x2436 (17.0 MB)` |
 | Внешний вид эффекта | «слой привязан» ≠ «картинка правильная»; нужен скриншот с экрана блокировки |
 | Frame time, батарея, память | только измерение на железе |
 
@@ -240,7 +240,7 @@ make -C Tests run
 Windows, и на Linux — `ar`/`dpkg` не нужны):
 
 ```bash
-python Scripts/verify_package.py packages/com.originliquid.tweak_0.2.10_iphoneos-arm64.deb
+python Scripts/verify_package.py packages/com.originliquid.tweak_0.2.11_iphoneos-arm64.deb
 ```
 
 Скрипт разбирает `ar`-архив, проверяет права на maintainer-скрипты, раскладку `var/jb`, наличие

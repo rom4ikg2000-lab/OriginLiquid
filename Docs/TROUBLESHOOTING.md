@@ -8,9 +8,11 @@ Check, in order:
    `Settings → Experimental integration` (off by default) **and**
    `Settings → Lock screen effect`.
 2. **Is a theme applied?** Home screen must show a theme name, not "No theme selected".
-3. **Was the container found?** `Settings → Check compatibility` prints every candidate with its
-   score. If the list is empty, the probe found no view covering the screen whose class contains
-   "wallpaper". That is a real finding, not a bug — send the report.
+3. **Was the container found and where was the layer inserted?** Since 0.2.9 every attach logs a
+   `wallpaper candidates` block (class, depth, frame, score) and a `layer inserted above ...` line.
+   Enable `Debug logging`, lock and unlock, then read
+   `/var/mobile/Library/OriginLiquid/Logs/originliquid.log`. If the layer is inserted above a view
+   that the system later covers, the effect will be invisible even though the log says `attached`.
 4. **Is the tweak loaded?** The dylib is in
    `/var/jb/Library/MobileSubstrate/DynamicLibraries/OriginLiquid.dylib`; if the injection
    provider is missing, nothing runs. `Settings → Export diagnostics` shows the process and the
@@ -18,14 +20,20 @@ Check, in order:
 
 ## The app shows a black preview
 
-The preview is a Metal surface. In order of likelihood:
+On the target jailbreak the companion app cannot obtain a Metal device at all, even though
+SpringBoard can. Since 0.2.11 the preview falls back to a **real CoreGraphics render** of the
+wallpaper with a simplified droplet lens; the tag is suffixed `· CPU` when that path is in use.
+A completely black preview now means the fallback also failed:
 
-1. **Shader compilation failed.** `Settings → Check compatibility` compiles the library and shows
-   the exact Metal error. This is the single most likely failure in this build, because the MSL
-   was never through an Apple compiler during development.
-2. **No wallpaper.** A new theme starts empty; the editor opens the photo picker automatically.
+1. **No wallpaper in the active theme.** Open the editor and pick an image. A theme without a
+   `wallpaper.jpg` / `.png` / `.heic` has nothing to draw.
+2. **Image decode failure.** Check the log for `wallpaper load failed`.
 3. **Safe mode.** Two interrupted initialisations disable the engine. Clearing it:
    `rm /var/mobile/Library/OriginLiquid/State/failures.txt`.
+
+Shader compilation is a lock-screen concern, not the cause of a black editor preview: the CPU
+fallback does not use Metal. `Settings → Check compatibility` still compiles the library and shows
+the exact Metal error.
 
 ## Respring loop after installing
 

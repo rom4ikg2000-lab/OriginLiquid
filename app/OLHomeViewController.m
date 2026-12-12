@@ -174,6 +174,10 @@
                                                object:nil];
 }
 
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
 - (UILabel *)addStatusRowTo:(UIStackView *)stack title:(NSString *)title {
     UIStackView *row = [UIStackView new];
     row.axis = UILayoutConstraintAxisHorizontal;
