@@ -37,6 +37,27 @@ same mechanism `OLMaskEngine` already uses), adds a white mask placeholder, and 
 an opaque layer when no wallpaper bitmap exists — previously that could cover the lock screen with
 a dark rectangle.
 
+### v0.2.8 run: the wallpaper fix is confirmed
+
+```
+07:50:52 evaluate attach (screen on): locked=1 blanked=0 shouldAttach=1
+07:50:53 wallpaper container found: UIImageView (score 34)
+07:50:53 shader library compiled in 2.7 ms          <- cached on the second attach
+07:50:53 renderer ready (pixelFormat=81, gpu=Apple A11 GPU)
+07:50:53 wallpaper uploaded 1827x2436 (17.0 MB)     <- absent in 0.2.7, now present
+07:50:53 engine visible
+07:50:53 layer attached to UIImageView
+```
+
+The manual BGRA8 upload works on the device. Downscaling to the 2436 px cap also works. The
+second attach reused the cached library in 2.7 ms instead of recompiling.
+
+One new open question: the container matched is a plain `UIImageView` at score 34, not
+`PBUIWallpaperView` at score 108 as in the earlier run. The test device has no Face ID and no
+passcode, so the lock-screen hierarchy differs. `insertLayer:` appends the layer as a subview of
+that image view, which may be exactly right (above the wallpaper, below the clock) or may be a
+view that is later covered. A screenshot is needed to decide.
+
 ---
 
 ## Environment actually used
@@ -167,8 +188,9 @@ nothing.
 | Settings changes reaching SpringBoard without a respring | **DEVICE_VERIFIED** | `configuration reloaded (enabled=1 experimental=1)` in the SpringBoard process |
 | Lock-screen wallpaper container discovery | **DEVICE_VERIFIED** | `wallpaper container found: PBUIWallpaperView (score 108)` |
 | Metal device acquisition in SpringBoard | **DEVICE_VERIFIED** | `device ok via MTLCreateSystemDefaultDevice - Apple A11 GPU (apple4)` |
-| Runtime shader compilation | **DEVICE_VERIFIED** | `shader library compiled in 283.6 ms` — the first successful compile after four failures at 88–335 ms |
-| Lock screen layer insertion | **DEVICE_VERIFIED** | `layer attached to PBUIWallpaperView`, one second after the compile |
+| Runtime shader compilation | **DEVICE_VERIFIED** | `shader library compiled in 283.6 ms` — the first successful compile after four failures at 88–335 ms; cached compile on later attaches takes 2.7 ms |
+| Wallpaper decode + GPU upload | **DEVICE_VERIFIED** | `wallpaper uploaded 1827x2436 (17.0 MB)` in 0.2.8; the same line was an error in 0.2.7 |
+| Lock screen layer insertion | **DEVICE_VERIFIED** | `layer attached to PBUIWallpaperView` (0.2.7) and to `UIImageView` (0.2.8, no-passcode device) |
 | Metal renderer, single full-screen pass, sRGB pipeline | DEVICE_TEST_REQUIRED | pipeline builds and the layer is attached; **no frame has been visually confirmed** |
 | 7 effects (Liquid Glass, Water Drop, Ripple, Jelly, Elastic, Soft Waves, Parallax) | DEVICE_TEST_REQUIRED | MSL has never been through a Metal compiler on this host |
 | Adaptive FPS / idle freeze / dynamic resolution | DEVICE_TEST_REQUIRED | logic is unit-testable only partially |

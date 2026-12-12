@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.2.8 — подтверждено на устройстве
+
+Прогон после установки 0.2.8:
+
+```
+07:50:52 evaluate attach (screen on): locked=1 blanked=0 shouldAttach=1
+07:50:53 wallpaper container found: UIImageView (score 34)
+07:50:53 shader library compiled in 2.7 ms
+07:50:53 renderer ready (pixelFormat=81, gpu=Apple A11 GPU)
+07:50:53 wallpaper uploaded 1827x2436 (17.0 MB)
+07:50:53 engine visible
+07:50:53 layer attached to UIImageView
+```
+
+`wallpaper uploaded` появилась — в 0.2.7 на этом месте была ошибка `Image decoding failed`.
+Ручная загрузка через `CGBitmapContext` работает, даунскейл до 2436 px работает, повторная
+компиляция шейдеров из кэша занимает 2.7 мс вместо 283 мс.
+
+Открытый вопрос: контейнеровщик нашёл `UIImageView (score 34)`, а не `PBUIWallpaperView (score 108)`,
+как в предыдущем прогоне. На тестовом устройстве нет Face ID и пароля, поэтому иерархия экрана
+блокировки другая. Слой вставляется как сабвью этой UIImageView — это может быть именно то, что
+нужно (поверх обоев, под часами), а может быть view, который позже перекрывается. Решает скриншот.
+
 ## 0.2.8 — шейдеры работают, обои не грузились
 
 0.2.7 закрыл компиляцию и привязку слоя. Следующий лог показал следующий слой:
