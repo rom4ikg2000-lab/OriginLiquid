@@ -16,7 +16,8 @@ static const CGFloat kMaxWallpaperSide = 2436.0;
     id<MTLRenderPipelineState> _pipeline;
     id<MTLTexture> _wallpaper;
     id<MTLTexture> _mask;
-    id<MTLTexture> _placeholder;
+    id<MTLTexture> _placeholder;      // dark fallback for a missing wallpaper
+    id<MTLTexture> _maskPlaceholder;  // white: "no mask" must mean full effect
     MTLPixelFormat _pixelFormat;
     CGSize _imageSize;
     BOOL _ready;
@@ -68,18 +69,28 @@ static const CGFloat kMaxWallpaperSide = 2436.0;
         return nil;
     }
 
-    // 1x1 neutral texture used before a wallpaper is assigned, so the shader
-    // always has a valid binding.
+    // 1x1 fallbacks so the shader always has a valid binding. The mask one
+    // MUST be white: the public contract of setMaskTexture: is that nil means
+    // "no mask" / full-image effect. Using the dark wallpaper fallback here
+    // silently reduced coverage to ~7% and made the effect invisible.
     MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
                                                                                 width:1 height:1 mipmapped:NO];
     d.usage = MTLTextureUsageShaderRead;
     _placeholder = [device newTextureWithDescriptor:d];
-    uint8_t px[4] = { 18, 18, 20, 255 };
+    _maskPlaceholder = [device newTextureWithDescriptor:d];
+    uint8_t dark[4] = { 18, 18, 20, 255 };
+    uint8_t white[4] = { 255, 255, 255, 255 };
     if (_placeholder) {
         [_placeholder replaceRegion:MTLRegionMake2D(0, 0, 1, 1)
                         mipmapLevel:0
-                          withBytes:px
+                          withBytes:dark
                         bytesPerRow:4];
+    }
+    if (_maskPlaceholder) {
+        [_maskPlaceholder replaceRegion:MTLRegionMake2D(0, 0, 1, 1)
+                            mipmapLevel:0
+                              withBytes:white
+                            bytesPerRow:4];
     }
 
     _ready = YES;
@@ -106,22 +117,90 @@ static const CGFloat kMaxWallpaperSide = 2436.0;
 
 #pragma mark - Textures
 
+// Always redraw, even when no downscale is needed. UIImage.CGImage ignores
+// EXIF orientation, and a camera photo often carries it; drawing through
+// UIKit normalises orientation and the colour space before the raw upload.
 - (nullable UIImage *)downscaledImage:(UIImage *)image {
     CGSize size = image.size;
     if (size.width <= 0 || size.height <= 0) return nil;
     CGFloat longest = MAX(size.width, size.height);
-    if (longest <= kMaxWallpaperSide) return image;
-
-    CGFloat scale = kMaxWallpaperSide / longest;
-    CGSize target = CGSizeMake(floor(size.width * scale), floor(size.height * scale));
+    CGSize target = size;
+    if (longest > kMaxWallpaperSide) {
+        CGFloat scale = kMaxWallpaperSide / longest;
+        target = CGSizeMake(floor(size.width * scale), floor(size.height * scale));
+    }
+    if (target.width < 1.0 || target.height < 1.0) return nil;
 
     UIGraphicsImageRendererFormat *fmt = [UIGraphicsImageRendererFormat defaultFormat];
     fmt.opaque = YES;
     fmt.scale = 1.0;
     UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:target format:fmt];
+    if (!renderer) return nil;
     return [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
         [image drawInRect:CGRectMake(0, 0, target.width, target.height)];
     }];
+}
+
+// Decode + upload by hand, the same way OLMaskEngine uploads its mask.
+//
+// MTKTextureLoader's newTextureWithCGImage: is not usable here: on 0.2.7 the
+// device reported "Image decoding failed" in SpringBoard even though UIImage
+// produced a CGImage and the JPEG was readable. That failure happens inside
+// ImageIO, which MTKTextureLoader calls internally; it is not a Metal limit.
+// Drawing into our own BGRA8 bitmap and calling replaceRegion: removes that
+// whole layer of indirection and gives deterministic behaviour.
+- (nullable id<MTLTexture>)textureFromCGImage:(CGImageRef)cg error:(NSError **)error {
+    size_t w = CGImageGetWidth(cg);
+    size_t h = CGImageGetHeight(cg);
+    if (w == 0 || h == 0 || w > 16384 || h > 16384) {
+        if (error) {
+            *error = [self errorWithCode:7
+                                 message:[NSString stringWithFormat:
+                                          @"Implausible wallpaper dimensions %zux%zu", w, h]];
+        }
+        return nil;
+    }
+
+    MTLTextureDescriptor *desc =
+        [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm_sRGB
+                                                          width:w height:h mipmapped:NO];
+    desc.usage = MTLTextureUsageShaderRead;
+    desc.storageMode = MTLStorageModeShared;
+    id<MTLTexture> tex = [_device newTextureWithDescriptor:desc];
+    if (!tex) {
+        if (error) *error = [self errorWithCode:8 message:@"Could not allocate wallpaper texture"];
+        return nil;
+    }
+
+    const size_t bytesPerRow = w * 4;
+    void *buffer = calloc(h, bytesPerRow);
+    if (!buffer) {
+        if (error) *error = [self errorWithCode:9 message:@"Could not allocate wallpaper bitmap"];
+        return nil;
+    }
+
+    // Premultiplied-first + byte-order-32-little lays the bytes out as B,G,R,A,
+    // which is exactly MTLPixelFormatBGRA8Unorm_sRGB.
+    CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+    CGContextRef ctx = CGBitmapContextCreate(buffer, w, h, 8, bytesPerRow, cs,
+        (CGBitmapInfo)(kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little));
+    CGColorSpaceRelease(cs);
+    if (!ctx) {
+        free(buffer);
+        if (error) *error = [self errorWithCode:10 message:@"Could not create wallpaper bitmap context"];
+        return nil;
+    }
+
+    CGContextSetInterpolationQuality(ctx, kCGInterpolationHigh);
+    CGContextDrawImage(ctx, CGRectMake(0, 0, (CGFloat)w, (CGFloat)h), cg);
+    CGContextRelease(ctx);
+
+    [tex replaceRegion:MTLRegionMake2D(0, 0, w, h)
+           mipmapLevel:0
+             withBytes:buffer
+           bytesPerRow:bytesPerRow];
+    free(buffer);
+    return tex;
 }
 
 - (BOOL)setWallpaperImage:(nullable UIImage *)image error:(NSError **)error {
@@ -138,18 +217,11 @@ static const CGFloat kMaxWallpaperSide = 2436.0;
         return NO;
     }
 
-    MTKTextureLoader *loader = [[MTKTextureLoader alloc] initWithDevice:_device];
-    NSDictionary *options = @{
-        MTKTextureLoaderOptionSRGB: @YES,
-        MTKTextureLoaderOptionTextureUsage: @(MTLTextureUsageShaderRead),
-        MTKTextureLoaderOptionTextureStorageMode: @(MTLStorageModeShared),
-        MTKTextureLoaderOptionGenerateMipmaps: @NO,
-    };
-    NSError *loadError = nil;
-    id<MTLTexture> tex = [loader newTextureWithCGImage:cg options:options error:&loadError];
+    NSError *uploadError = nil;
+    id<MTLTexture> tex = [self textureFromCGImage:cg error:&uploadError];
     if (!tex) {
-        OLLogError(@"wallpaper upload failed: %@", loadError.localizedDescription);
-        if (error) *error = loadError;
+        OLLogError(@"wallpaper upload failed: %@", uploadError.localizedDescription);
+        if (error) *error = uploadError;
         return NO;
     }
     _wallpaper = tex;
@@ -158,6 +230,8 @@ static const CGFloat kMaxWallpaperSide = 2436.0;
               (unsigned long)tex.height, (double)(tex.width * tex.height * 4) / 1048576.0);
     return YES;
 }
+
+- (BOOL)hasWallpaper { return _wallpaper != nil; }
 
 - (void)setMaskTexture:(nullable id<MTLTexture>)mask {
     _mask = mask;
@@ -184,7 +258,7 @@ static const CGFloat kMaxWallpaperSide = 2436.0;
     [enc setRenderPipelineState:_pipeline];
     [enc setFragmentBytes:uniforms length:sizeof(OLUniforms) atIndex:0];
     [enc setFragmentTexture:(_wallpaper ?: _placeholder) atIndex:0];
-    [enc setFragmentTexture:(_mask ?: _placeholder) atIndex:1];
+    [enc setFragmentTexture:(_mask ?: _maskPlaceholder) atIndex:1];
     [enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
     [enc endEncoding];
 

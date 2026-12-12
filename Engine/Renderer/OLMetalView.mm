@@ -236,6 +236,10 @@ using namespace ol;
     [self requestRedraw];
 }
 
+- (BOOL)hasRenderableContent {
+    return _renderer != nil && _renderer.hasWallpaper;
+}
+
 - (void)applyLiveParameters:(OLProject *)project config:(OLConfiguration *)config {
     _project = project ?: _project ?: [OLProject defaultProject];
     _config = config ?: _config ?: [OLConfiguration sharedConfiguration];

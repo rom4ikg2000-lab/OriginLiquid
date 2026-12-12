@@ -100,9 +100,9 @@ OriginLiquid — rootless-твик для джейлбрейка iOS 16, кот�
 ### Способ 2 — SSH
 
 ```bash
-scp com.originliquid.tweak_0.2.7_iphoneos-arm64.deb root@<iphone>:/var/mobile/
+scp com.originliquid.tweak_0.2.8_iphoneos-arm64.deb root@<iphone>:/var/mobile/
 ssh root@<iphone>
-dpkg -i /var/mobile/com.originliquid.tweak_0.2.7_iphoneos-arm64.deb
+dpkg -i /var/mobile/com.originliquid.tweak_0.2.8_iphoneos-arm64.deb
 killall -9 SpringBoard
 ```
 
@@ -144,8 +144,24 @@ rm -rf /var/mobile/Library/OriginLiquid     # темы, конфиг, логи
 
 ## Статус проекта
 
-Это **v0.2.7** — первая версия, которая **скомпилировала шейдеры и привязала слой к обоям прямо на
-устройстве**:
+Это **v0.2.8**. Шейдеры компилируются и слой привязывается — это подтверждено на устройстве.
+0.2.7 показал следующую проблему:
+
+```
+20:49:44 [INFO]  renderer ready (pixelFormat=81, gpu=Apple A11 GPU)
+20:49:45 [ERROR] wallpaper upload failed: Image decoding failed
+20:49:45 [INFO]  layer attached to PBUIWallpaperView
+```
+
+`Image decoding failed` пришло изнутри `MTKTextureLoader` (там внутри ImageIO), хотя `UIImage`
+уже создал `CGImage`. В теме при этом не было файла маски, а реализация биндила для `nil` тёмную
+заглушку — coverage получался около 7%, то есть эффект был бы невидим даже с загруженными обоями.
+
+В 0.2.8 загрузка обоев переписана на `CGBitmapContext` → `replaceRegion:` (тот же приём, что уже
+использует `OLMaskEngine`), добавлена белая заглушка для маски и fail-safe: если обои не
+декодировались, непрозрачный слой не вставляется в контейнер и экран блокировки остаётся нетронутым.
+
+Предыстория — 0.2.7, первая версия, которая скомпилировала шейдеры на устройстве:
 
 ```
 20:39:11 [SpringBoard:2092] [ERROR] shader compile failed (335.1 ms): ... unused variable 'aspect'
@@ -191,6 +207,7 @@ float3 normal = normalize(float3(-slope * 0.6f, 1.0f));   // два скаляр
 
 | Ещё не проверено | Почему |
 |---|---|
+| Загрузка обоев после перехода на ручной upload | в 0.2.7 падала с `Image decoding failed`; 0.2.8 исправлено, но на устройстве ещё не запускалось |
 | Внешний вид эффекта | «слой привязан» ≠ «картинка правильная»; нужен скриншот с экрана блокировки |
 | Frame time, батарея, память | только измерение на железе |
 
@@ -222,7 +239,7 @@ make -C Tests run
 Windows, и на Linux — `ar`/`dpkg` не нужны):
 
 ```bash
-python Scripts/verify_package.py packages/com.originliquid.tweak_0.2.7_iphoneos-arm64.deb
+python Scripts/verify_package.py packages/com.originliquid.tweak_0.2.8_iphoneos-arm64.deb
 ```
 
 Скрипт разбирает `ar`-архив, проверяет права на maintainer-скрипты, раскладку `var/jb`, наличие

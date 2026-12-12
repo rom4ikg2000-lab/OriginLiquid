@@ -14,6 +14,29 @@ compile the shaders and attach the layer on the device.
 What is **not** yet verified is the picture itself: that the effect is visible and looks like water.
 "Attached" means the layer is in the view hierarchy, not that the frame is correct.
 
+### v0.2.7 run: attach succeeded, wallpaper did not
+
+```
+20:49:44 [INFO]  Metal device ready: Apple A11 GPU via MTLCreateSystemDefaultDevice
+20:49:44 [INFO]  shader library compiled in 283.6 ms
+20:49:44 [INFO]  renderer ready (pixelFormat=81, gpu=Apple A11 GPU)
+20:49:45 [ERROR] wallpaper upload failed: Image decoding failed
+20:49:45 [ERROR] wallpaper load failed: Image decoding failed
+20:49:45 [INFO]  engine visible
+20:49:45 [INFO]  layer attached to PBUIWallpaperView
+```
+
+`Image decoding failed` originates inside `MTKTextureLoader`, which calls ImageIO; `UIImage` had
+already produced a `CGImage`. The theme directory contained only `manifest.json`, `thumbnail.jpg`
+and `wallpaper.jpg` — **no mask file**. The renderer's header promised `nil means "no mask" =
+full-image effect`, but the draw path bound a dark 18/18/20 placeholder, reducing coverage to
+roughly 7%. Even with a working wallpaper the effect would have been invisible.
+
+0.2.8 replaces `MTKTextureLoader` with a direct `CGBitmapContext` + `replaceRegion:` upload (the
+same mechanism `OLMaskEngine` already uses), adds a white mask placeholder, and refuses to attach
+an opaque layer when no wallpaper bitmap exists — previously that could cover the lock screen with
+a dark rectangle.
+
 ---
 
 ## Environment actually used
@@ -112,13 +135,16 @@ nothing.
 
 ---
 
-## Verified in this environment (v0.2.7)
+## Verified in this environment (v0.2.8)
 
 | Item | Status | Evidence |
 |---|---|---|
 | Portable core (physics, filter, geometry, state machine) | BUILD_VERIFIED + tested | `make -C Tests run` → **61 checks, 0 failures** |
-| Tweak compiles and links (arm64) | BUILD_VERIFIED | `OriginLiquid.dylib`, 252,880 B |
-| Companion app compiles and links (arm64) | BUILD_VERIFIED | `OriginLiquidEditor`, 425,968 B |
+| Tweak compiles and links (arm64) | BUILD_VERIFIED | `OriginLiquid.dylib`, 252,512 B |
+| Manual BGRA8 wallpaper upload compiled in | BUILD_VERIFIED | dylib contains `Implausible wallpaper dimensions`, `Could not create wallpaper bitmap context` |
+| `MTKTextureLoader` removed from the tweak | BUILD_VERIFIED | `newTextureWithCGImage` selector absent from the dylib |
+| Attach fail-safe compiled in | BUILD_VERIFIED | UTF-16LE `wallpaper undecodable — effect inactive…` present |
+| Companion app compiles and links (arm64) | BUILD_VERIFIED | `OriginLiquidEditor`, 425,600 B |
 | Preference bundle compiles and links (arm64) | BUILD_VERIFIED | `OriginLiquidPrefs`, 108,416 B |
 | Shader source passes static structural checks | BUILD_VERIFIED | `validate_shaders.py`: 11 files, 738 lines, 27 functions — balance, ordering, duplicates, constructor arity, dead locals |
 | The fixed expression is inside the shipped dylib | BUILD_VERIFIED | byte-wise search of the packaged `.dylib` for `float3(-slope * 0.6f * dir, 1.0f)` = 1 hit; the broken two-scalar form = 0 hits |

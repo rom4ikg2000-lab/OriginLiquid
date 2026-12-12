@@ -242,6 +242,16 @@
 
     [_metalView applyProject:_project config:[OLConfiguration sharedConfiguration]];
 
+    // Fail safe. Our layer is opaque (the fragment shader always writes
+    // alpha=1) and a missing wallpaper would make it draw a dark 18/18/20
+    // placeholder over the real lock screen. Leaving the effect off is much
+    // better than blacking out the user's wallpaper.
+    if (![_metalView hasRenderableContent]) {
+        _status = @"wallpaper undecodable — effect inactive, lock screen untouched";
+        OLLogError(@"%@", _status);
+        return;
+    }
+
     if (![OLWallpaperAdapter insertLayer:_metalView intoContainer:container]) {
         _status = @"failed to insert layer";
         OLLogError(@"%@", _status);

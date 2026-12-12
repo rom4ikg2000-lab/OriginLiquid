@@ -1,5 +1,56 @@
 # Changelog
 
+## 0.2.8 — шейдеры работают, обои не грузились
+
+0.2.7 закрыл компиляцию и привязку слоя. Следующий лог показал следующий слой:
+
+```
+20:49:44 [INFO]  renderer ready (pixelFormat=81, gpu=Apple A11 GPU)
+20:49:45 [ERROR] wallpaper upload failed: Image decoding failed
+20:49:45 [ERROR] wallpaper load failed: Image decoding failed
+20:49:45 [INFO]  engine visible
+20:49:45 [INFO]  layer attached to PBUIWallpaperView
+```
+
+`Image decoding failed` — не наше сообщение, это пришло изнутри `MTKTextureLoader`. Он внутри себя
+дёргает ImageIO, и в SpringBoard тот вызов падает, хотя `UIImage` спокойно создал `CGImage`.
+
+При этом в теме вообще не было файла маски:
+
+```
+manifest.json  thumbnail.jpg  wallpaper.jpg
+```
+
+А в заголовке `OLMetalRenderer.h` написано: `nil means "no mask" (full-image effect)` — но в
+`renderWithUniforms:` для `nil` биндилась тёмная `{18,18,20}` заглушка. Это даёт `mask ≈ 0.07`
+и coverage около нуля. То есть даже с загруженными обоями эффект был бы невидим.
+
+### Исправлено
+
+* **`OLMetalRenderer.mm`** — `MTKTextureLoader newTextureWithCGImage:` заменён на ручную загрузку:
+  `CGBitmapContext` → `CGColorSpaceCreateDeviceRGB` → `replaceRegion:` в `BGRA8Unorm_sRGB`.
+  Это тот же приём, который уже используется в `OLMaskEngine` для маски. Никакого ImageIO.
+* **`OLMetalRenderer.mm`** — `downscaledImage:` теперь всегда перерисовывает изображение, даже если
+  уменьшение не нужно: `UIImage.CGImage` игнорирует EXIF-поворот, а перерисовка через UIKit его
+  нормализует. Попутно нормализуется цветовое пространство.
+* **`OLMetalRenderer.mm`** — две отдельные заглушки: тёмная для обоев и **белая** для маски.
+  Белая восстанавливает обещанный контракт `nil = эффект везде`.
+* **`OLMetalView` / `OLController.mm`** — fail-safe: если обои не декодировались, слой **не**
+  вставляется в контейнер. Слой непрозрачный (`alpha=1`), и без этой проверки экран блокировки
+  покрывался бы тёмным прямоугольником.
+
+### Проверено до публикации
+
+* `build.sh final` — успешно, пакет `0.2.8`.
+* `verify_package.py` — все проверки пройдены, 1 warning (нет `preinst`).
+* Побайтовый поиск в `.dylib`: новые сообщения об ошибках на месте, `newTextureWithCGImage`
+  отсутствует, fail-safe-строка найдена в UTF-16LE (тире в тексте).
+
+### Не проверено
+
+Ни один кадр ещё не подтверждён визуально. 0.2.8 нужно установить и посмотреть, появится ли
+`wallpaper uploaded WxH` и сам эффект на экране блокировки.
+
 ## 0.2.7 — confirmed on device
 
 The device run that closed the loop:

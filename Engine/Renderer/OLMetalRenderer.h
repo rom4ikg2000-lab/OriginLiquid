@@ -21,6 +21,10 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) CGSize imageSize;
 @property (nonatomic, readonly) NSUInteger estimatedTextureBytes;
 
+// NO until a wallpaper image was decoded and uploaded successfully. The
+// caller uses this to avoid attaching an opaque layer with no real content.
+@property (nonatomic, readonly) BOOL hasWallpaper;
+
 // Decodes, downsizes to a sane GPU budget and uploads the wallpaper.
 // Returns NO if the image cannot be decoded; the previous texture is kept.
 - (BOOL)setWallpaperImage:(nullable UIImage *)image error:(NSError **)error;

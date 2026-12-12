@@ -38,6 +38,11 @@ NS_ASSUME_NONNULL_BEGIN
 // Full (re)load: wallpaper + parameters + mask.
 - (void)applyProject:(OLProject *)project config:(OLConfiguration *)config;
 
+// NO when no wallpaper bitmap was decoded. The lock-screen integration must
+// check this before inserting the layer: it is opaque, so a missing texture
+// would cover the real wallpaper with a dark placeholder.
+- (BOOL)hasRenderableContent;
+
 // Cheap parameter refresh for slider edits (no texture reload).
 - (void)applyLiveParameters:(OLProject *)project config:(OLConfiguration *)config;
 
