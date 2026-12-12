@@ -128,6 +128,21 @@ static float clampf(float v, float lo, float hi) {
     self = [self init];
     if (!self || ![m isKindOfClass:[NSDictionary class]]) return self;
 
+    // A partial or hand-edited manifest must fall back to the normal defaults,
+    // not to zero. Reading a missing numeric key with [nil floatValue] used to
+    // turn intensity/refraction/amplitude into 0 and silently kill the effect.
+    NSDictionary *defaults = [[OLProject defaultProject] manifestDictionary];
+    NSMutableDictionary *merged = [defaults mutableCopy];
+    for (NSString *key in m) {
+        if (![key isKindOfClass:[NSString class]]) continue;
+        id supplied = m[key];
+        id fallback = defaults[key];
+        if ([fallback isKindOfClass:[NSNumber class]] && ![supplied isKindOfClass:[NSNumber class]]) continue;
+        if ([fallback isKindOfClass:[NSString class]] && ![supplied isKindOfClass:[NSString class]]) continue;
+        merged[key] = supplied;
+    }
+    m = merged;
+
     _formatVersion = [m[@"formatVersion"] integerValue];
     if (_formatVersion <= 0) _formatVersion = 1;
     if ([m[@"identifier"] isKindOfClass:[NSString class]]) _identifier = m[@"identifier"];

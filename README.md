@@ -100,9 +100,9 @@ OriginLiquid — rootless-твик для джейлбрейка iOS 16, кот�
 ### Способ 2 — SSH
 
 ```bash
-scp com.originliquid.tweak_0.2.9_iphoneos-arm64.deb root@<iphone>:/var/mobile/
+scp com.originliquid.tweak_0.2.10_iphoneos-arm64.deb root@<iphone>:/var/mobile/
 ssh root@<iphone>
-dpkg -i /var/mobile/com.originliquid.tweak_0.2.9_iphoneos-arm64.deb
+dpkg -i /var/mobile/com.originliquid.tweak_0.2.10_iphoneos-arm64.deb
 killall -9 SpringBoard
 ```
 
@@ -144,7 +144,7 @@ rm -rf /var/mobile/Library/OriginLiquid     # темы, конфиг, логи
 
 ## Статус проекта
 
-Это **v0.2.9**. Шейдеры компилируются и слой привязывается — это подтверждено на устройстве.
+Это **v0.2.10**. Шейдеры компилируются и слой привязывается — это подтверждено на устройстве.
 0.2.7 показал следующую проблему:
 
 ```
@@ -186,7 +186,7 @@ float3 normal = normalize(float3(-slope * 0.6f, 1.0f));   // два скаляр
 
 | Проверено | Как |
 |---|---|
-| Переносимое ядро (физика, фильтры, геометрия, автомат состояний) | `make -C Tests run` → **61 проверка, 0 ошибок** |
+| Переносимое ядро (физика, фильтры, геометрия, автомат состояний) | `make -C Tests run` → **66 проверок, 0 ошибок** |
 | Компиляция и линковка твика, приложения и PreferenceBundle (arm64) | Theos, `iPhoneOS16.5.sdk` |
 | Ad-hoc подпись всех трёх бинарников | разбор Mach-O: `LC_CODE_SIGNATURE` присутствует |
 | Rootless-раскладка пакета | `Scripts/verify_package.py` — все 10 файлов под `var/jb/` |
@@ -229,7 +229,8 @@ THEOS=~/theos Scripts/build.sh          # debug  → packages/*.deb
 THEOS=~/theos Scripts/build.sh final    # FINALPACKAGE=1
 ```
 
-Юнит-тесты ядра (нужен только g++, Apple SDK не требуется):
+Юнит-тесты ядра (нужен только g++, Apple SDK не требуется). Запускать **внутри WSL** — бинарник
+тестов собирается как ELF, и из Windows Git Bash он не запускается (`Error 193`):
 
 ```bash
 make -C Tests run
@@ -239,7 +240,7 @@ make -C Tests run
 Windows, и на Linux — `ar`/`dpkg` не нужны):
 
 ```bash
-python Scripts/verify_package.py packages/com.originliquid.tweak_0.2.9_iphoneos-arm64.deb
+python Scripts/verify_package.py packages/com.originliquid.tweak_0.2.10_iphoneos-arm64.deb
 ```
 
 Скрипт разбирает `ar`-архив, проверяет права на maintainer-скрипты, раскладку `var/jb`, наличие

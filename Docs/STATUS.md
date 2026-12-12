@@ -166,7 +166,7 @@ nothing.
 
 | Item | Status | Evidence |
 |---|---|---|
-| Portable core (physics, filter, geometry, state machine) | BUILD_VERIFIED + tested | `make -C Tests run` → **61 checks, 0 failures** |
+| Portable core (physics, filter, geometry, state machine) | BUILD_VERIFIED + tested | `make -C Tests run` (inside WSL) → **66 checks, 0 failures** |
 | Tweak compiles and links (arm64) | BUILD_VERIFIED | `OriginLiquid.dylib`, 252,512 B |
 | Manual BGRA8 wallpaper upload compiled in | BUILD_VERIFIED | dylib contains `Implausible wallpaper dimensions`, `Could not create wallpaper bitmap context` |
 | `MTKTextureLoader` removed from the tweak | BUILD_VERIFIED | `newTextureWithCGImage` selector absent from the dylib |
@@ -264,3 +264,27 @@ SpringBoard, where it is proven to work. That is not implemented yet.
 5. Decide the editor preview strategy (CPU preview vs. solving the app-side Metal refusal).
 6. 24 h battery A/B with the effect on/off at equal brightness.
 7. Only then: enable the lock screen integration by default and move on to §8.8 effects.
+
+## Audit pass (v0.2.10)
+
+A full read-through of all 131 files found and fixed eight defects:
+
+1. `OLWaveSimulation::writeUniforms` did not compact active ripples. The shader reads exactly
+   `u.misc.x` entries from index 0, so live ripples in slots 3 and 5 were invisible. Fixed, with a
+   regression test (`testRippleUniformsArePacked`).
+2. `OLLifecycle` never read the initial Darwin state; a respring while locked left `isLocked == NO`
+   until the next lock event. Fixed with `notify_get_state()` at start.
+3. The Settings pane's "Open editor" button used `canOpenURL:`, which always fails when called
+   from Settings.app because `LSApplicationQueriesSchemes` cannot be declared there. Fixed by
+   trusting `openURL:`'s completion handler.
+4. `OLProject initWithManifest:` read missing keys as 0 instead of defaults, silently disabling
+   the effect. Fixed by merging with defaults and checking types.
+5. `OLProjectStore activeProject:` did not check the JSON root type and could throw on an array.
+6. `OLProjectStore duplicateProject:` could pass nil to `stringByAppendingPathComponent:`.
+7. `OLMetalView` kept a stale tilt reference because it only updated on wake-up.
+8. The injection filter still contained the temporary diagnostic bundles
+   (`com.apple.Preferences`, `com.apple.mobileslideshow`); only SpringBoard remains.
+
+Not fixed: Metal is still nil inside the companion app (CPU preview is the planned workaround);
+`OLZip` skips CRC validation when the stored CRC is 0; `deleteProject:` uses a weak `hasPrefix:`
+path check. These are documented, not silently ignored.

@@ -369,12 +369,17 @@ using namespace ol;
     _physics.setTilt(_filter.x(), _filter.y());
 
     // Only wake the frame loop when the tilt actually moved: sensor noise
-    // alone must never keep the display link alive.
-    const float dx = fabsf(_filter.x() - _lastTiltX);
-    const float dy = fabsf(_filter.y() - _lastTiltY);
+    // alone must never keep the display link alive. The reference has to be
+    // updated on EVERY sample, not just on wake-up — otherwise it stays stale
+    // while the link runs and the next freeze/wake comparison uses an old
+    // orientation, causing either a spurious wake or a missed one.
+    const float nx = _filter.x();
+    const float ny = _filter.y();
+    const float dx = fabsf(nx - _lastTiltX);
+    const float dy = fabsf(ny - _lastTiltY);
+    _lastTiltX = nx;
+    _lastTiltY = ny;
     if (!_scheduler.running && (dx > 0.004f || dy > 0.004f || shake > 0.01f)) {
-        _lastTiltX = _filter.x();
-        _lastTiltY = _filter.y();
         _state.setState(EngineState::ActiveRendering, StateReason::None);
         _lastTick = 0.0;
         [_scheduler start];

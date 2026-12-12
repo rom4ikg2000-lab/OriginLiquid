@@ -51,14 +51,32 @@ int WaveSimulation::activeCount() const {
 }
 
 int WaveSimulation::writeUniforms(float out[][4]) const {
+    // The shader reads exactly `u.misc.x` entries starting at index 0:
+    //
+    //   int count = min((int)u.misc.x, OL_MAX_RIPPLES);
+    //   for (int i = 0; i < OL_MAX_RIPPLES; ++i) { if (i >= count) break; ... }
+    //
+    // Writing one entry per physical slot and returning only the active count
+    // therefore loses every ripple that is not in the first `count` slots —
+    // two live ripples in slots 3 and 5 rendered nothing at all. Compact the
+    // active ones to the front and zero the tail.
+    int n = 0;
     for (int i = 0; i < kMaxRipples; ++i) {
         const Ripple &r = mRipples[i];
-        out[i][0] = r.x;
-        out[i][1] = r.y;
-        out[i][2] = r.startTime;
-        out[i][3] = r.active ? r.amplitude : 0.0f;
+        if (!r.active || r.amplitude == 0.0f) continue;
+        out[n][0] = r.x;
+        out[n][1] = r.y;
+        out[n][2] = r.startTime;
+        out[n][3] = r.amplitude;
+        ++n;
     }
-    return activeCount();
+    for (int i = n; i < kMaxRipples; ++i) {
+        out[i][0] = 0.0f;
+        out[i][1] = 0.0f;
+        out[i][2] = 0.0f;
+        out[i][3] = 0.0f;
+    }
+    return n;
 }
 
 } // namespace ol

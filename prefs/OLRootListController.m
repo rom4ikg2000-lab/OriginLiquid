@@ -4,6 +4,7 @@
 #import "OLConfiguration.h"
 #import "OLCompatibility.h"
 #import "OLConstants.h"
+#import "OLNotifications.h"
 #import "OLLogger.h"
 #import <notify.h>
 
@@ -30,13 +31,19 @@
 - (void)openEditor:(id)specifier {
     NSURL *url = [NSURL URLWithString:@"originliquid://editor"];
     UIApplication *app = [UIApplication sharedApplication];
-    if (![app canOpenURL:url]) {
-        [self ol_alertWithTitle:@"OriginLiquid"
-                        message:@"Приложение-редактор не установлено. Оно ставится вместе с твиком; "
-                                @"если его нет — переустановите пакет."];
-        return;
-    }
-    [app openURL:url options:@{} completionHandler:nil];
+    // Do NOT use canOpenURL: here. The caller is Settings.app, and iOS requires
+    // LSApplicationQueriesSchemes in the CALLER's Info.plist for that check —
+    // which we cannot add to a system app. canOpenURL therefore always returns
+    // NO and the button would claim the editor is missing even when installed.
+    // openURL: has no such restriction; trust its completion handler instead.
+    [app openURL:url options:@{} completionHandler:^(BOOL success) {
+        if (success) return;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self ol_alertWithTitle:@"OriginLiquid"
+                            message:@"Не удалось открыть редактор. Он ставится вместе с твиком; "
+                                    @"если его нет — переустановите пакет."];
+        });
+    }];
 }
 
 - (void)reloadConfiguration:(id)specifier {
@@ -107,7 +114,7 @@
     config.experimentalLockScreenIntegration = NO;
     [config save];
     [config postChangeNotification];
-    notify_post("com.originliquid.theme.applied");
+    notify_post(OLThemeAppliedDarwinNotification.UTF8String);
     [self reloadSpecifiers];
     [self ol_alertWithTitle:@"Стандартные обои"
                     message:@"Движок отключён, слой снят. Системные обои не изменялись — "

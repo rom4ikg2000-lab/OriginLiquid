@@ -59,7 +59,20 @@
         if (self.onLockStateChange) self.onLockStateChange(YES);
     });
 
-    OLLogInfo(@"lifecycle observers installed");
+    // Darwin notifications deliver only FUTURE changes. Without reading the
+    // current state here, a respring performed while the device is already
+    // locked leaves _isLocked == NO until the next lock/unlock, so the effect
+    // silently never attaches after a respring on the lock screen.
+    uint64_t initialLock = 0;
+    if (notify_get_state(_lockToken, &initialLock) == NOTIFY_STATUS_OK) {
+        self->_isLocked = (initialLock != 0);
+    }
+    uint64_t initialBlank = 0;
+    if (notify_get_state(_blankToken, &initialBlank) == NOTIFY_STATUS_OK) {
+        self->_isBlanked = (initialBlank != 0);
+    }
+    OLLogInfo(@"lifecycle observers installed (locked=%d blanked=%d)",
+              (int)self->_isLocked, (int)self->_isBlanked);
 }
 
 - (void)stop {

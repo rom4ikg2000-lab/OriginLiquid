@@ -11,6 +11,7 @@
 #include <cstring>
 
 #include "OLPhysicsEngine.h"
+#include "OLWaveSimulation.h"
 #include "OLInputFilter.h"
 #include "OLGeometry.h"
 #include "OLStateMachine.h"
@@ -98,6 +99,27 @@ static void testTouchDragSpawnsLimitedRipples() {
         e.touchMove(0.1f + 0.004f * i, 0.5f); // tiny increments
     }
     CHECK(e.activeRipples() <= ol::kMaxRipples);
+}
+
+static void testRippleUniformsArePacked() {
+    std::printf("[ripple] uniforms compact active sources to the front\n");
+    ol::WaveSimulation w;
+    w.setLifetime(0.5f);
+
+    w.spawn(0.1f, 0.1f, 1.0f, 0.0f);   // slot 0, expires first
+    w.spawn(0.2f, 0.2f, 0.4f, 0.4f);   // slot 1
+    w.spawn(0.3f, 0.3f, 0.6f, 0.4f);   // slot 2
+    w.update(0.6f);                    // slot 0 gone, 1 and 2 alive
+
+    CHECK(w.activeCount() == 2);
+    float out[ol::kMaxRipples][4];
+    int n = w.writeUniforms(out);
+    CHECK(n == 2);
+    // The shader reads exactly n entries starting at index 0. A hole at the
+    // front used to hide both live ripples.
+    CHECK_NEAR(out[0][3], 0.4f, 1e-6f);
+    CHECK_NEAR(out[1][3], 0.6f, 1e-6f);
+    CHECK_NEAR(out[2][3], 0.0f, 1e-6f);
 }
 
 static void testSoftResetClearsVelocity() {
@@ -233,6 +255,7 @@ int main() {
     testSpringDoesNotExplodeOnHugeDt();
     testRippleLifecycle();
     testRipplePoolSaturation();
+    testRippleUniformsArePacked();
     testTouchDragSpawnsLimitedRipples();
     testSoftResetClearsVelocity();
     testInputFilterDeadZone();

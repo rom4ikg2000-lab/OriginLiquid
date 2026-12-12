@@ -154,7 +154,8 @@ static const NSUInteger kMaxWallpaperBytes = 32 * 1024 * 1024;
         NSString *d = [dstDir stringByAppendingPathComponent:file];
         if (![fm copyItemAtPath:s toPath:d error:error]) return nil;
     }
-    copy.wallpaperPath = [dstDir stringByAppendingPathComponent:project.wallpaperPath.lastPathComponent];
+    copy.wallpaperPath = project.wallpaperPath.length
+        ? [dstDir stringByAppendingPathComponent:project.wallpaperPath.lastPathComponent] : nil;
     copy.maskPath = project.maskPath ? [dstDir stringByAppendingPathComponent:project.maskPath.lastPathComponent] : nil;
     copy.thumbnailPath = project.thumbnailPath ? [dstDir stringByAppendingPathComponent:project.thumbnailPath.lastPathComponent] : nil;
 
@@ -171,7 +172,12 @@ static const NSUInteger kMaxWallpaperBytes = 32 * 1024 * 1024;
 - (nullable OLProject *)activeProject {
     NSData *data = [NSData dataWithContentsOfFile:[self activeStatePath]];
     if (!data) return nil;
-    NSDictionary *d = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+    id root = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+    // A truncated or hand-edited active.json can decode to an array. Sending
+    // objectForKeyedSubscript: to an NSArray throws and would take down the
+    // process that is trying to attach the layer.
+    if (![root isKindOfClass:[NSDictionary class]]) return nil;
+    NSDictionary *d = root;
     NSString *ident = d[@"identifier"];
     if (![ident isKindOfClass:[NSString class]]) return nil;
     OLProject *p = [self projectWithIdentifier:ident];

@@ -6,7 +6,7 @@
 
 #import <Foundation/Foundation.h>
 
-#define OL_VERSION_STRING      @"0.2.9"   // keep in sync with `control` (checked by build.sh)
+#define OL_VERSION_STRING      @"0.2.10"   // keep in sync with `control` (checked by build.sh)
 #define OL_BUNDLE_ID           @"com.originliquid.tweak"
 #define OL_APP_BUNDLE_ID       @"com.originliquid.editor"
 #define OL_PROJECT_FORMAT_VERSION 1
