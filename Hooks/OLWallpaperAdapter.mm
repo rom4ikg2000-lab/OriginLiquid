@@ -126,6 +126,7 @@ static NSArray<NSString *> *OLKnownWallpaperClasses(void) {
 + (nullable UIView *)findLockScreenWallpaperContainer {
     UIView *best = nil;
     NSInteger bestScore = -1;
+    NSMutableArray<NSDictionary *> *accepted = [NSMutableArray array];
 
     for (UIWindow *window in [self candidateWindows]) {
         CGSize ws = window.bounds.size;
@@ -141,6 +142,13 @@ static NSArray<NSString *> *OLKnownWallpaperClasses(void) {
 
             if ([self isPlausibleContainer:v windowSize:ws]) {
                 NSInteger score = [self scoreForView:v depth:depth];
+                [accepted addObject:@{
+                    @"class": NSStringFromClass([v class]),
+                    @"depth": @(depth),
+                    @"score": @(score),
+                    @"frame": NSStringFromCGRect([v convertRect:v.bounds toView:nil]),
+                    @"view": v,
+                }];
                 if (score > bestScore) {
                     bestScore = score;
                     best = v;
@@ -151,6 +159,28 @@ static NSArray<NSString *> *OLKnownWallpaperClasses(void) {
                 [queue addObject:sub];
             }
         }
+    }
+
+    // Dump the real hierarchy once per attach. On the test device (no
+    // passcode) the winner was a plain UIImageView at score 34 while an
+    // earlier run found PBUIWallpaperView at 108; without this report there
+    // is no way to tell which view is actually above the wallpaper.
+    if (accepted.count) {
+        NSArray<NSDictionary *> *sorted = [accepted sortedArrayUsingComparator:
+            ^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
+                return [b[@"score"] compare:a[@"score"]];
+            }];
+        NSMutableString *report = [NSMutableString stringWithFormat:
+            @"wallpaper candidates (%lu):", (unsigned long)sorted.count];
+        NSUInteger limit = MIN(sorted.count, (NSUInteger)8);
+        for (NSUInteger i = 0; i < limit; i++) {
+            NSDictionary *c = sorted[i];
+            [report appendFormat:@"\n  %2lu. %-28s depth=%2ld score=%3ld frame=%@",
+             (unsigned long)(i + 1), [c[@"class"] UTF8String],
+             (long)[c[@"depth"] integerValue], (long)[c[@"score"] integerValue],
+             c[@"frame"]];
+        }
+        OLLogInfo(@"%@", report);
     }
 
     if (best) {
@@ -169,10 +199,27 @@ static NSArray<NSString *> *OLKnownWallpaperClasses(void) {
         return YES;
     }
     [layer removeFromSuperview];
-    layer.frame = container.bounds;
     layer.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     layer.userInteractionEnabled = NO;   // system gestures must pass through
+
+    // Adding as a subview of the matched view is not enough: on the no-passcode
+    // device the match was a UIImageView whose own image is drawn by a sibling
+    // above it, so the effect was completely invisible even though the log
+    // said "attached". Put the layer directly ABOVE the matched view in its
+    // superview instead. That keeps it above the wallpaper and below whatever
+    // the system adds later (clock, widgets, controls).
+    UIView *parent = container.superview;
+    if (parent) {
+        layer.frame = [container convertRect:container.bounds toView:parent];
+        [parent insertSubview:layer aboveSubview:container];
+        OLLogInfo(@"layer inserted above %@ into %@",
+                  NSStringFromClass([container class]), NSStringFromClass([parent class]));
+        return (layer.superview == parent);
+    }
+
+    layer.frame = container.bounds;
     [container addSubview:layer];
+    OLLogInfo(@"layer inserted into %@ (no superview)", NSStringFromClass([container class]));
     return (layer.superview == container);
 }
 

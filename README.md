@@ -100,9 +100,9 @@ OriginLiquid — rootless-твик для джейлбрейка iOS 16, кот�
 ### Способ 2 — SSH
 
 ```bash
-scp com.originliquid.tweak_0.2.8_iphoneos-arm64.deb root@<iphone>:/var/mobile/
+scp com.originliquid.tweak_0.2.9_iphoneos-arm64.deb root@<iphone>:/var/mobile/
 ssh root@<iphone>
-dpkg -i /var/mobile/com.originliquid.tweak_0.2.8_iphoneos-arm64.deb
+dpkg -i /var/mobile/com.originliquid.tweak_0.2.9_iphoneos-arm64.deb
 killall -9 SpringBoard
 ```
 
@@ -144,7 +144,7 @@ rm -rf /var/mobile/Library/OriginLiquid     # темы, конфиг, логи
 
 ## Статус проекта
 
-Это **v0.2.8**. Шейдеры компилируются и слой привязывается — это подтверждено на устройстве.
+Это **v0.2.9**. Шейдеры компилируются и слой привязывается — это подтверждено на устройстве.
 0.2.7 показал следующую проблему:
 
 ```
@@ -239,7 +239,7 @@ make -C Tests run
 Windows, и на Linux — `ar`/`dpkg` не нужны):
 
 ```bash
-python Scripts/verify_package.py packages/com.originliquid.tweak_0.2.8_iphoneos-arm64.deb
+python Scripts/verify_package.py packages/com.originliquid.tweak_0.2.9_iphoneos-arm64.deb
 ```
 
 Скрипт разбирает `ar`-архив, проверяет права на maintainer-скрипты, раскладку `var/jb`, наличие

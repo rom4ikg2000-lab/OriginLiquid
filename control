@@ -1,6 +1,6 @@
 Package: com.originliquid.tweak
 Name: OriginLiquid
-Version: 0.2.8
+Version: 0.2.9
 Architecture: iphoneos-arm64
 Description: Interactive liquid wallpaper engine for the iOS 16 lock screen (rootless). GPU refraction, elastic droplet physics, painted masks. Settings live in the Settings app.
 Depends: firmware (>= 16.0), preferenceloader

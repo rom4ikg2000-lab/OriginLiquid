@@ -52,11 +52,17 @@ a dark rectangle.
 The manual BGRA8 upload works on the device. Downscaling to the 2436 px cap also works. The
 second attach reused the cached library in 2.7 ms instead of recompiling.
 
-One new open question: the container matched is a plain `UIImageView` at score 34, not
-`PBUIWallpaperView` at score 108 as in the earlier run. The test device has no Face ID and no
-passcode, so the lock-screen hierarchy differs. `insertLayer:` appends the layer as a subview of
-that image view, which may be exactly right (above the wallpaper, below the clock) or may be a
-view that is later covered. A screenshot is needed to decide.
+A screenshot settled the remaining question: the lock screen showed the user's **own** wallpaper,
+while the active theme contains a different photo. So the layer was attached but **not visible** —
+`insertLayer:` added it as a subview of the matched `UIImageView`, and the real wallpaper was drawn
+by a view above it.
+
+0.2.9 inserts the layer with `insertSubview:aboveSubview:` into the matched view's superview, and
+logs every plausible candidate (class, depth, frame, score) at attach time. That both fixes the
+likely placement bug and makes the hierarchy visible in the log if it fails again.
+
+The companion-app preview still shows a decorative clock and a black background: Metal returns
+`nil` there, so the preview cannot render. That is a separate, unfixed task.
 
 ---
 
